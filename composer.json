@@ -2,6 +2,7 @@
   "name": "polubercool/engine",
   "description": "Simple Architecture Framework",
   "type": "library",
+  "license": "MIT",
   "autoload": {
     "psr-4": {
       "Engine\\": "src/"
