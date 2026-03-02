@@ -1,0 +1,200 @@
+<?php
+
+namespace Engine\Component\Engine\App;
+
+use Engine\App;
+use Engine\Component\Api\Enum\RequestMethodEnum;
+use Engine\Component\Api\Enum\ResponseCodeEnum;
+use Engine\Component\Db\Exception\DataNotFoundException;
+use Engine\Component\Engine\Abstract\AbstractCollection;
+use Engine\Component\Engine\Abstract\AbstractConfig;
+use Engine\Component\Engine\Dto\AppRouteDto;
+use Engine\Component\Engine\Dto\WebAppRequestDto;
+use Engine\Component\Engine\Dto\WebAppResponseDto;
+use Engine\Component\Engine\Enum\ControllerTypeEnum;
+use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
+use Engine\Component\Engine\Exception\Http\NotFoundHttpException;
+use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
+use Module\User\Dto\UserDto;
+use ReflectionException;
+
+class WebApp extends App
+{
+    public WebAppRequestDto $request;
+    public ?UserDto $user {
+        get {
+            return $_SESSION['Auth'];
+        }
+    }
+
+    /**
+     * @param AbstractConfig $config
+     * @param AppRouteDto|null $route
+     *
+     * @throws ReflectionException|CollectionIntegrityException
+     */
+    public function __construct(
+        AbstractConfig $config,
+        ?AppRouteDto $route = null,
+    ) {
+        $route = $route ?? $this->getRoute();
+
+        $this->request = new WebAppRequestDto(
+            method: RequestMethodEnum::{$_SERVER['REQUEST_METHOD']},
+            post: array_filter($_POST),
+            get: $_GET,
+            cookie: $_COOKIE,
+            server: $_SERVER,
+            files: $_FILES,
+        );
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+
+        if (isset($_GET['dbg'])) {
+            $this->d(
+                [
+                    'request' => $this->request,
+                    'route' => $route,
+                    'controllerExists' => class_exists($route->controllerClassName),
+                    'moduleExists' => class_exists($route->moduleClassName),
+                    'session' => $_SESSION,
+                ]
+            );
+        }
+
+        parent::__construct(
+            config: $config,
+            route: $route,
+            envPath: '../',
+        );
+
+        /**
+         * Запуск обработчика
+         */
+        if ($route->controllerClassName === null || !class_exists($route->controllerClassName)) {
+            header('HTTP/1.0 404 Not Found', true, 404);
+            die();
+        }
+
+        try {
+            $controller = self::createObject($route->controllerClassName);
+            if (!method_exists($controller, $route->actionName)) {
+                throw new NotFoundHttpException();
+            }
+            $this->returnResponse($controller->{$route->actionName}(...$this->getParams()));
+        } catch (NotFoundHttpException|DataNotFoundException) {
+            header('HTTP/1.0 404 Not Found', true, 404);
+        } catch (UnauthorizedHttpException) {
+            header('HTTP/1.0 401 Not Allowed', true, 401);
+        }
+    }
+
+    private function getParams() {
+        $params = explode('/', $_SERVER['REQUEST_URI']);
+        unset($params[0], $params[1], $params[2], $params[3], $params[4]);
+
+        return array_values($params);
+    }
+
+    private function getRoute(): AppRouteDto
+    {
+        $routeWithGetParams = explode('?', $_SERVER['REQUEST_URI']);
+        if (isset($routeWithGetParams[1])) {
+            $_GET = [];
+            foreach (explode('&',$routeWithGetParams[1]) as $param) {
+                $parsedParam = explode('=', $param);
+                $_GET[$parsedParam[0]] = $parsedParam[1] ?? null;
+            }
+        }
+        $routeArray = explode('/', $routeWithGetParams[0]);
+        $controllerTypeName = ucfirst($routeArray[1]);
+        $controllerName = isset($routeArray[3]) ? ucfirst($routeArray[3]) . 'Controller' : null;
+        $moduleName = isset($routeArray[2])
+            ? ucfirst($routeArray[2])
+            : null;
+        $moduleClassName = 'Module\\' . $moduleName . '\\' . $moduleName . 'Module';
+        $params = [
+            'moduleName' => $moduleName,
+            'moduleClassName' => $moduleClassName,
+            'controllerType' => $controllerTypeName,
+            'controllerName' => $controllerName,
+            'controllerClassName' => $controllerName
+                ? 'Module\\' . $moduleName . '\\Controller\\' . $controllerTypeName . '\\' . $controllerName
+                : null,
+            'actionName' => isset($routeArray[4]) ? 'action' . ucfirst($routeArray[4]) : 'actionIndex',
+        ];
+
+        if ($params['controllerType'] === ControllerTypeEnum::view->name && isset($routeArray[3])) {
+            $params['viewPath'] = '.' . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR
+                . 'module' . DIRECTORY_SEPARATOR
+                . $routeArray[2] . DIRECTORY_SEPARATOR . ControllerTypeEnum::view->name . DIRECTORY_SEPARATOR
+                . ucfirst($routeArray[3]) . '.php';
+        }
+
+        return new AppRouteDto(...$params);
+    }
+
+    /**
+     * @param mixed $response
+     *
+     * @return void
+     */
+    private function returnResponse(mixed $response): void
+    {
+        if ($response instanceof WebAppResponseDto) {
+            if ($response->redirectPath) {
+                header('Location: ' . $response->redirectPath);
+            }
+            if ($response->code !== ResponseCodeEnum::OK->value) {
+                header('HTTP/1.0 ' . $response->code, true, $response->code);
+            }
+
+            if (is_array($response->body) || is_object($response->body)) {
+                $response = $response->body;
+            }
+        }
+
+        if (is_array($response) || is_object($response)) {
+            header('Content-type: application/json');
+            if (is_object($response)) {
+                $response = $this->objectToArray($response);
+            }
+            echo json_encode($response, JSON_UNESCAPED_UNICODE);
+        }
+    }
+
+    public function objectToArray(Object $collection): array
+    {
+        $array = [];
+        foreach ($collection as $key => $element) {
+            if (gettype($element) === 'array') {
+                $array[$key] = $element;
+            } elseif ($element instanceof AbstractCollection) {
+                $array[$key] = $this->collectionToArray($element);
+            } elseif (is_object($element)) {
+                $array[$key] = (array) $element;
+            } else {
+                $array[$key] = $element;
+            }
+        }
+
+        return $array;
+    }
+
+    private function collectionToArray(AbstractCollection $collection): array
+    {
+        $result = [];
+        $elements = $collection->getElements();
+        foreach ($elements as $key => $element) {
+            if ($element instanceof AbstractCollection) {
+                $result[$key] = $this->collectionToArray($element);
+            } else {
+                $result[$key] = $element;
+            }
+        }
+
+        return $result;
+    }
+}

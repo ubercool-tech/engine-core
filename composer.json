@@ -1,0 +1,30 @@
+{
+  "name": "polubercool/engine",
+  "description": "Simple Architecture Framework",
+  "type": "library",
+  "autoload": {
+    "psr-4": {
+      "Engine\\": "src/"
+    }
+  },
+  "authors": [
+    {
+      "name": "Sergei Rybakov",
+      "email": "ubercoolya.ilamg@gmail.com"
+    }
+  ],
+  "require": {
+    "php": ">=8.4",
+    "mailgun/mailgun-php": "^4.3",
+    "symfony/http-client": "^7.2",
+    "nyholm/psr7": "^1.8",
+    "phpmailer/phpmailer": "^6.10",
+    "vlucas/phpdotenv": "^5.6",
+    "ext-mysqli": "*"
+  },
+  "config": {
+    "allow-plugins": {
+      "php-http/discovery": true
+    }
+  }
+}
