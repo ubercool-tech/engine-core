@@ -18,6 +18,18 @@ class MariaDb implements DbInterface
     private LoggerInterface $logger;
     private bool $debug = true;
 
+    /**
+     * @param string $host
+     * @param int $port
+     * @param string $dbName
+     * @param LoggerInterface $logger
+     * @param string|null $user
+     * @param string|null $password
+     * @param string|null $schema
+     * @param string $charset
+     *
+     * @throws DatabaseException
+     */
     public function __construct(
         string $host,
         int $port,
@@ -82,6 +94,11 @@ class MariaDb implements DbInterface
         $this->connection = $mysqli;
     }
 
+    /**
+     * @param string $queryString
+     *
+     * @return array|null
+     */
     public function query(string $queryString): ?array
     {
         $result = $this->connection->query($queryString);
@@ -117,7 +134,7 @@ class MariaDb implements DbInterface
      *
      * @return array|null
      *
-     * @throws DatabaseException
+     * @throws DatabaseException|EngineDatabaseException
      */
     public function select(
         string $destinationName,
@@ -214,13 +231,22 @@ class MariaDb implements DbInterface
         return count($rows) > 0 ? $rows : null;
     }
 
+    /**
+     * @param string $sourceName
+     * @param array $values
+     * @param array|string|null $additionalParams
+     *
+     * @return int|string
+     *
+     * @throws DatabaseException
+     */
     public function insert(
         string $sourceName,
         array $values,
         array|string|null $additionalParams = null,
     ): int|string {
         if (count($values) === 0) {
-            throw new DatabaseException('Нет данных для INSERT');
+            throw new DatabaseException('Empty INSERT data');
         }
 
         $columns = array_keys($values);
@@ -257,7 +283,7 @@ class MariaDb implements DbInterface
         ?bool $trackChange = true,
     ): bool|int {
         if (count($values) === 0) {
-            throw new DatabaseException('Нет данных для UPDATE');
+            throw new DatabaseException('Empty UPDATE data');
         }
 
         $setParts = [];
@@ -295,6 +321,15 @@ class MariaDb implements DbInterface
         return $trackChange === false;
     }
 
+    /**
+     * @param string $destinationName
+     * @param array $condition
+     * @param array|string|null $additionalParams
+     *
+     * @return bool
+     *
+     * @throws DatabaseException
+     */
     public function exists(
         string $destinationName,
         array $condition,
@@ -321,6 +356,15 @@ class MariaDb implements DbInterface
         return $row !== null;
     }
 
+    /**
+     * @param string $destinationName
+     * @param array $condition
+     * @param array|string|null $additionalParams
+     *
+     * @return int
+     *
+     * @throws DatabaseException
+     */
     public function count(
         string $destinationName,
         array $condition,
@@ -346,6 +390,11 @@ class MariaDb implements DbInterface
         return (int) ($row['count'] ?? 0);
     }
 
+    /**
+     * @return void
+     *
+     * @throws DatabaseException
+     */
     public function beginTransaction(): void
     {
         if (!$this->connection->begin_transaction()) {
@@ -353,6 +402,11 @@ class MariaDb implements DbInterface
         }
     }
 
+    /**
+     * @return void
+     *
+     * @throws DatabaseException
+     */
     public function commitTransaction(): void
     {
         if (!$this->connection->commit()) {
@@ -360,6 +414,11 @@ class MariaDb implements DbInterface
         }
     }
 
+    /**
+     * @return void
+     *
+     * @throws DatabaseException
+     */
     public function rollbackTransaction(): void
     {
         if (!$this->connection->rollback()) {
@@ -367,6 +426,11 @@ class MariaDb implements DbInterface
         }
     }
 
+    /**
+     * @param array|null $conditionParam
+     *
+     * @return array
+     */
     private function buildWhere(?array $conditionParam): array
     {
         if (!$conditionParam || count($conditionParam) === 0) {
@@ -583,7 +647,7 @@ class MariaDb implements DbInterface
             )
         );
 
-        throw new DatabaseException('Ошибка во время выполнения запроса');
+        throw new DatabaseException('Error occured while performing query');
     }
 
     /**

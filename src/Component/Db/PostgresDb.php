@@ -16,6 +16,18 @@ class PostgresDb implements DbInterface
     private LoggerInterface $logger;
     private bool $debug = true;
 
+    /**
+     * @param string $host
+     * @param int $port
+     * @param string $dbName
+     * @param LoggerInterface $logger
+     * @param string|null $user
+     * @param string|null $password
+     * @param string|null $schema
+     * @param string $charset
+     *
+     * @throws DatabaseException
+     */
     public function __construct(
         string $host,
         int $port,
@@ -49,7 +61,7 @@ class PostgresDb implements DbInterface
                 ),
             );
 
-            throw new DatabaseException('Ошибка подключения к базе данных');
+            throw new DatabaseException($this->sqlError);
         }
 
         if ($schema) {
@@ -59,7 +71,7 @@ class PostgresDb implements DbInterface
             );
 
             if (!$res) {
-                throw new DatabaseException('Ошибка выбора схемы базы данных');
+                throw new DatabaseException('Error while setting search_path for database');
             }
         }
 
@@ -103,7 +115,7 @@ class PostgresDb implements DbInterface
      *
      * @return array|null
      *
-     * @throws DatabaseException
+     * @throws DatabaseException|EngineDatabaseException
      */
     public function select(
         string $destinationName,
@@ -201,13 +213,22 @@ class PostgresDb implements DbInterface
         return $rows ?: null;
     }
 
+    /**
+     * @param string $sourceName
+     * @param array $values
+     * @param array|string|null $additionalParams
+     *
+     * @return int|string
+     *
+     * @throws DatabaseException
+     */
     public function insert(
         string $sourceName,
         array $values,
         array|string|null $additionalParams = null,
     ): int|string {
         if (count($values) === 0) {
-            throw new DatabaseException('Нет данных для INSERT');
+            throw new DatabaseException('Empty INSERT data');
         }
 
         $columns = array_keys($values);
@@ -232,6 +253,17 @@ class PostgresDb implements DbInterface
         return $row['id'] ?? 0;
     }
 
+    /**
+     * @param string $destinationName
+     * @param array $values
+     * @param array|null $condition
+     * @param array|string|null $additionalParams
+     * @param bool|null $trackChange
+     *
+     * @return bool|int
+     *
+     * @throws DatabaseException
+     */
     public function update(
         string $destinationName,
         array $values,
@@ -240,7 +272,7 @@ class PostgresDb implements DbInterface
         ?bool $trackChange = true,
     ): bool|int {
         if (count($values) === 0) {
-            throw new DatabaseException('Нет данных для UPDATE');
+            throw new DatabaseException('Empty UPDATE data');
         }
 
         $setParts = [];
@@ -277,6 +309,15 @@ class PostgresDb implements DbInterface
         return $trackChange === false;
     }
 
+    /**
+     * @param string $destinationName
+     * @param array $condition
+     * @param array|string|null $additionalParams
+     *
+     * @return bool
+     *
+     * @throws DatabaseException
+     */
     public function exists(
         string $destinationName,
         array $condition,
@@ -295,6 +336,15 @@ class PostgresDb implements DbInterface
         return pg_num_rows($result) > 0;
     }
 
+    /**
+     * @param string $destinationName
+     * @param array $condition
+     * @param array|string|null $additionalParams
+     *
+     * @return int
+     *
+     * @throws DatabaseException
+     */
     public function count(
         string $destinationName,
         array $condition,
@@ -314,6 +364,11 @@ class PostgresDb implements DbInterface
         return (int)($row['count'] ?? 0);
     }
 
+    /**
+     * @return void
+     *
+     * @throws DatabaseException
+     */
     public function beginTransaction(): void
     {
         if (!pg_query($this->connection, 'BEGIN')) {
@@ -321,6 +376,11 @@ class PostgresDb implements DbInterface
         }
     }
 
+    /**
+     * @return void
+     *
+     * @throws DatabaseException
+     */
     public function commitTransaction(): void
     {
         if (!pg_query($this->connection, 'COMMIT')) {
@@ -328,6 +388,11 @@ class PostgresDb implements DbInterface
         }
     }
 
+    /**
+     * @return void
+     *
+     * @throws DatabaseException
+     */
     public function rollbackTransaction(): void
     {
         if (!pg_query($this->connection, 'ROLLBACK')) {
@@ -335,6 +400,11 @@ class PostgresDb implements DbInterface
         }
     }
 
+    /**
+     * @param array|null $conditionParam
+     *
+     * @return array
+     */
     private function buildWhere(?array $conditionParam): array
     {
         if (!$conditionParam || count($conditionParam) === 0) {
@@ -423,6 +493,14 @@ class PostgresDb implements DbInterface
         return [' WHERE ' . implode(' AND ', $parts), $params];
     }
 
+    /**
+     * @param string $sql
+     * @param array $params
+     *
+     * @return false|mixed|\PgSql\Result
+     *
+     * @throws DatabaseException
+     */
     private function prepareAndExecute(string $sql, array $params)
     {
         $start = microtime(true);
@@ -446,6 +524,11 @@ class PostgresDb implements DbInterface
         return $result;
     }
 
+    /**
+     * @param string $sql
+     *
+     * @return string
+     */
     private function convertPlaceholders(string $sql): string
     {
         $i = 1;
@@ -459,11 +542,24 @@ class PostgresDb implements DbInterface
         );
     }
 
+    /**
+     * @param string $identifier
+     *
+     * @return string
+     */
     private function escapeIdentifier(string $identifier): string
     {
         return str_replace('"', '""', $identifier);
     }
 
+    /**
+     * @param string $prefix
+     * @param string $sql
+     *
+     * @return void
+     *
+     * @throws DatabaseException
+     */
     private function fail(string $prefix, string $sql): void
     {
         $this->sqlError = pg_last_error($this->connection);
@@ -480,9 +576,16 @@ class PostgresDb implements DbInterface
             )
         );
 
-        throw new DatabaseException('Ошибка во время выполнения запроса');
+        throw new DatabaseException('Error occurred while executing query');
     }
 
+    /**
+     * @param string $sql
+     * @param array $params
+     * @param float $timeMs
+     *
+     * @return void
+     */
     private function logQuery(string $sql, array $params, float $timeMs): void
     {
         if (!$this->debug) {
