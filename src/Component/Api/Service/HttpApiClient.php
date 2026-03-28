@@ -3,10 +3,10 @@
 namespace Engine\Component\Api\Service;
 
 use DateTimeImmutable;
+use Engine\Component\Api\Interface\HttpApiClientInterface;
 use Engine\Component\Api\Object\HttpApiClientRequest;
 use Engine\Component\Api\Object\HttpApiClientResponse;
 use Engine\Component\Api\Enum\ContentTypeEnum;
-use Engine\Component\Api\Interface\ApiClientInterface;
 use Engine\Component\Engine\Dto\NameValueDto;
 use Engine\Component\Engine\Dto\NameValueDtoCollection;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
@@ -14,7 +14,7 @@ use Engine\Component\Logger\Dto\LogMessage;
 use Engine\Component\Logger\Enum\LogLevelEnum;
 use Engine\Component\Logger\Interface\LoggerInterface;
 
-class HttpApiClient implements ApiClientInterface
+class HttpApiClient implements HttpApiClientInterface
 {
     private ?LogMessage $lastError = null;
 
