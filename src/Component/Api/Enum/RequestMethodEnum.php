@@ -10,6 +10,5 @@ enum RequestMethodEnum
     case DELETE;
     case OPTIONS;
     case PATCH;
-
     case HEAD;
 }

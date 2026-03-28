@@ -1,13 +1,13 @@
 <?php
 
-namespace Engine\Component\Api\Dto;
+namespace Engine\Component\Api\Object;
 
 use DateTimeImmutable;
 use Engine\Component\Api\Enum\ContentTypeEnum;
+use Engine\Component\Api\Interface\ApiClientResponseInterface;
 use Engine\Component\Engine\Dto\NameValueDtoCollection;
-use JsonException;
 
-readonly class ApiResponseDto
+abstract class AbstractApiClientResponse implements ApiClientResponseInterface
 {
     public function __construct(
         public int $httpCode,
@@ -16,12 +16,4 @@ readonly class ApiResponseDto
         public DateTimeImmutable $duration,
         public ?NameValueDtoCollection $headers = null,
     ) {}
-
-    /**
-     * @throws JsonException
-     */
-    public function getDecodedJson(): array
-    {
-        return json_decode($this->rawResponse, true, 512,JSON_THROW_ON_ERROR);
-    }
 }
