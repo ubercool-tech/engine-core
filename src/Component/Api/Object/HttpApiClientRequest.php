@@ -4,9 +4,10 @@ namespace Engine\Component\Api\Object;
 
 use Engine\Component\Api\Enum\ContentTypeEnum;
 use Engine\Component\Api\Enum\RequestMethodEnum;
+use Engine\Component\Api\Interface\HttpApiClientRequestInterface;
 use Engine\Component\Engine\Dto\NameValueDtoCollection;
 
-class HttpApiClientRequest extends AbstractApiClientRequest
+readonly class HttpApiClientRequest implements HttpApiClientRequestInterface
 {
     public function __construct(
         public string $url,
@@ -15,13 +16,5 @@ class HttpApiClientRequest extends AbstractApiClientRequest
         public string|array|null $body = null,
         public ?NameValueDtoCollection $headers = null,
         public ?int $timeoutSeconds = null,
-    ) {
-        parent::__construct(
-            url: $url,
-            requestMethod: $requestMethod,
-            contentType: $contentType,
-            headers: $headers,
-            timeoutSeconds: $this->timeoutSeconds
-        );
-    }
+    ) {}
 }

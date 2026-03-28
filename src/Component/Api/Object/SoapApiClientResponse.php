@@ -4,27 +4,21 @@ namespace Engine\Component\Api\Object;
 
 use DateTimeImmutable;
 use Engine\Component\Api\Enum\ContentTypeEnum;
+use Engine\Component\Api\Enum\ResponseCodeEnum;
+use Engine\Component\Api\Interface\SoapApiClientResponseInterface;
 use Engine\Component\Engine\Dto\NameValueDtoCollection;
 
-class SoapApiClientResponse extends AbstractApiClientResponse
+readonly class SoapApiClientResponse implements SoapApiClientResponseInterface
 {
     public function __construct(
-        int $httpCode,
-        string $rawResponse,
-        ContentTypeEnum $contentType,
-        DateTimeImmutable $duration,
-        ?NameValueDtoCollection $headers = null,
+        public ResponseCodeEnum $httpCode,
+        public string $rawResponse,
+        public ContentTypeEnum $contentType,
+        public DateTimeImmutable $duration,
+        public ?NameValueDtoCollection $headers = null,
         public mixed $parsedBody = null,
-        public ?array $outputHeaders = null,
-    ) {
-        parent::__construct(
-            httpCode: $httpCode,
-            rawResponse: $rawResponse,
-            contentType: $contentType,
-            duration: $duration,
-            headers: $headers,
-        );
-    }
+        public ?NameValueDtoCollection $outputHeaders = null,
+    ) {}
 
     /**
      * @return bool[]|float[]|int[]|string[]

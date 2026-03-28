@@ -2,10 +2,22 @@
 
 namespace Engine\Component\Api\Object;
 
+use DateTimeImmutable;
+use Engine\Component\Api\Enum\ContentTypeEnum;
+use Engine\Component\Api\Interface\HttpApiClientResponseInterface;
+use Engine\Component\Engine\Dto\NameValueDtoCollection;
 use JsonException;
 
-class HttpApiClientResponse extends AbstractApiClientResponse
+readonly class HttpApiClientResponse implements HttpApiClientResponseInterface
 {
+    public function __construct(
+        public int $httpCode,
+        public string $rawResponse,
+        public ContentTypeEnum $contentType,
+        public DateTimeImmutable $duration,
+        public ?NameValueDtoCollection $headers = null,
+    ) {}
+
     /**
      * @throws JsonException
      */

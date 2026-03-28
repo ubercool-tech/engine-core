@@ -7,12 +7,9 @@ use Engine\Component\Api\Object\HttpApiClientRequest;
 use Engine\Component\Api\Object\HttpApiClientResponse;
 use Engine\Component\Api\Enum\ContentTypeEnum;
 use Engine\Component\Api\Interface\ApiClientInterface;
-use Engine\Component\Api\Interface\ApiClientRequestInterface;
-use Engine\Component\Api\Interface\ApiClientResponseInterface;
 use Engine\Component\Engine\Dto\NameValueDto;
 use Engine\Component\Engine\Dto\NameValueDtoCollection;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
-use Engine\Component\Engine\Exception\Common\EngineException;
 use Engine\Component\Logger\Dto\LogMessage;
 use Engine\Component\Logger\Enum\LogLevelEnum;
 use Engine\Component\Logger\Interface\LoggerInterface;
@@ -33,14 +30,10 @@ class HttpApiClient implements ApiClientInterface
     /**
      * @param HttpApiClientRequest $request
      * @return HttpApiClientResponse|null
-     * @throws CollectionIntegrityException|EngineException
+     * @throws CollectionIntegrityException
      */
-    public function sendRequest(ApiClientRequestInterface $request): ?ApiClientResponseInterface
+    public function sendRequest(HttpApiClientRequest $request): ?HttpApiClientResponse
     {
-        if (!$request instanceof HttpApiClientRequest) {
-            throw new EngineException('Request must be instance of HttpApiClientRequest');
-        }
-
         $content = match($request->contentType) {
             ContentTypeEnum::form => http_build_query($request->body),
             ContentTypeEnum::json => json_encode($request->body),

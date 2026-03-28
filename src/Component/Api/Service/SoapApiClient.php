@@ -3,14 +3,14 @@
 namespace Engine\Component\Api\Service;
 
 use DateTimeImmutable;
+use Engine\Component\Api\Enum\ResponseCodeEnum;
+use Engine\Component\Api\Interface\SoapApiClientInterface;
+use Engine\Component\Api\Interface\SoapApiClientResponseInterface;
 use Engine\Component\Api\Object\SoapApiClientRequest;
 use Engine\Component\Api\Object\SoapApiClientResponse;
 use Engine\Component\Api\Enum\ContentTypeEnum;
-use Engine\Component\Api\Interface\ApiClientInterface;
-use Engine\Component\Api\Interface\ApiClientRequestInterface;
-use Engine\Component\Api\Interface\ApiClientResponseInterface;
 use Engine\Component\Engine\Dto\NameValueDto;
-use Engine\Component\Engine\Exception\Common\EngineException;
+use Engine\Component\Engine\Dto\NameValueDtoCollection;
 use Engine\Component\Logger\Dto\LogMessage;
 use Engine\Component\Logger\Enum\LogLevelEnum;
 use Engine\Component\Logger\Interface\LoggerInterface;
@@ -18,14 +18,14 @@ use SoapClient;
 use SoapFault;
 use Throwable;
 
-class SoapApiClient implements ApiClientInterface
+class SoapApiClient implements SoapApiClientInterface
 {
     private array $clients = [];
     private ?LogMessage $lastError = null;
 
     public function __construct(
         private readonly LoggerInterface $logger,
-        private readonly array $defaultOptions = [],
+        private readonly NameValueDtoCollection $defaultOptions = new NameValueDtoCollection(),
     ) {}
 
     /**
@@ -33,38 +33,35 @@ class SoapApiClient implements ApiClientInterface
      *
      * @return SoapApiClientResponse|null
      */
-    public function sendRequest(ApiClientRequestInterface $request): ?ApiClientResponseInterface
+    public function sendRequest(SoapApiClientRequest $request): ?SoapApiClientResponseInterface
     {
         try {
-            if (!$request instanceof SoapApiClientRequest) {
-                throw new EngineException('Request must be instance of SoapApiClientRequest');
-            }
-
             $client = $this->getClient($request);
 
             $start = microtime(true);
 
             $result = $client->__soapCall(
                 $request->operation,
-                [$request->body],
-                !empty($request->soapOptions)
+                [$request->params],
+                !$request->soapOptions->isEmpty()
                     ? array_map(
                         static fn(NameValueDto $option) => [$option->name => $option->value],
-                    $request->soapOptions
+                    $request->soapOptions->getElements()
                     )
                     : [],
-                !empty($request->outputHeaders)
+                !$request->inputHeaders->isEmpty()
                     ? array_map(
-                    static fn(NameValueDto $option) => [$option->name => $option->value],
-                    $request->outputHeaders
+                        static fn(NameValueDto $option) => [$option->name => $option->value],
+                        $request->inputHeaders->getElements()
                     )
-                    : null
+                    : null,
+                $outputHeaders
             );
 
             $duration = (int) ((microtime(true) - $start) * 1000);
 
             return new SoapApiClientResponse(
-                httpCode: 200,
+                httpCode: ResponseCodeEnum::OK,
                 rawResponse: (string) $client->__getLastResponse(),
                 contentType: ContentTypeEnum::xml,
                 duration: new DateTimeImmutable('@0')->modify("+{$duration} milliseconds"),
@@ -103,10 +100,20 @@ class SoapApiClient implements ApiClientInterface
      */
     private function getClient(SoapApiClientRequest $request): SoapClient
     {
-        if (!isset($this->clients[$request->url])) {
+        if (!isset($this->clients[$request->operation])) {
             $options = array_merge(
-                $this->defaultOptions,
-                $request->wsdlOptions ?? [],
+                !$this->defaultOptions->isEmpty()
+                ? array_map(
+                    static fn(NameValueDto $valueDto) => [$valueDto->name => $valueDto->value],
+                    $this->defaultOptions->getElements()
+                )
+                : [],
+                $request->wsdlOptions && !$request->wsdlOptions->isEmpty()
+                ? array_map(
+                    static fn(NameValueDto $valueDto) => [$valueDto->name => $valueDto->value],
+                    $request->wsdlOptions->getElements()
+                )
+                : [],
                 [
                     'connection_timeout' => $request->timeoutSeconds ?? 30,
                     'trace' => true,
