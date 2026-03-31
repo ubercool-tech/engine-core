@@ -116,11 +116,10 @@ class WebApp extends App
         }
         $routeArray = explode('/', $routeWithGetParams[0]);
         $controllerTypeName = ucfirst($routeArray[1]);
-
-        if (!enum_exists(ControllerTypeEnum::{$controllerTypeName})) {
+        if (!enum_exists(ControllerTypeEnum::{strtolower($routeArray[1])})) {
             throw new NotAllowedHttpException();
         } else {
-            $controllerTypeName = ControllerTypeEnum::{$controllerTypeName};
+            $controllerType = ControllerTypeEnum::{strtolower($routeArray[1])};
         }
 
         $controllerName = isset($routeArray[3]) ? ucfirst($routeArray[3]) . 'Controller' : null;
@@ -131,7 +130,7 @@ class WebApp extends App
         $params = [
             'moduleName' => $moduleName,
             'moduleClassName' => $moduleClassName,
-            'controllerType' => $controllerTypeName,
+            'controllerType' => $controllerType,
             'controllerName' => $controllerName,
             'controllerClassName' => $controllerName
                 ? 'Module\\' . $moduleName . '\\Controller\\' . $controllerTypeName . '\\' . $controllerName
