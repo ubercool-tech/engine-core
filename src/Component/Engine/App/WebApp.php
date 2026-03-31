@@ -13,9 +13,10 @@ use Engine\Component\Engine\Dto\WebAppRequestDto;
 use Engine\Component\Engine\Dto\WebAppResponseDto;
 use Engine\Component\Engine\Enum\ControllerTypeEnum;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
+use Engine\Component\Engine\Exception\Http\NotAllowedHttpException;
 use Engine\Component\Engine\Exception\Http\NotFoundHttpException;
 use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
-use Module\User\Dto\UserDto;
+use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
 
 class WebApp extends App
@@ -37,57 +38,59 @@ class WebApp extends App
         AbstractConfig $config,
         ?AppRouteDto $route = null,
     ) {
-        $route = $route ?? $this->getRoute();
-
-        $this->request = new WebAppRequestDto(
-            method: RequestMethodEnum::{$_SERVER['REQUEST_METHOD']},
-            post: array_filter($_POST),
-            get: $_GET,
-            cookie: $_COOKIE,
-            server: $_SERVER,
-            files: $_FILES,
-        );
-
-        if (session_status() !== PHP_SESSION_ACTIVE) {
-            session_start();
-        }
-
-        if (isset($_GET['dbg'])) {
-            $this->d(
-                [
-                    'request' => $this->request,
-                    'route' => $route,
-                    'controllerExists' => class_exists($route->controllerClassName),
-                    'moduleExists' => class_exists($route->moduleClassName),
-                    'session' => $_SESSION,
-                ]
-            );
-        }
-
-        parent::__construct(
-            config: $config,
-            route: $route,
-            envPath: '../',
-        );
-
-        /**
-         * Запуск обработчика
-         */
-        if ($route->controllerClassName === null || !class_exists($route->controllerClassName)) {
-            header('HTTP/1.0 404 Not Found', true, 404);
-            die();
-        }
-
         try {
+            $route = $route ?? $this->getRoute();
+
+            $this->request = new WebAppRequestDto(
+                method: RequestMethodEnum::{$_SERVER['REQUEST_METHOD']},
+                post: array_filter($_POST),
+                get: $_GET,
+                cookie: $_COOKIE,
+                server: $_SERVER,
+                files: $_FILES,
+            );
+
+            if (session_status() !== PHP_SESSION_ACTIVE) {
+                session_start();
+            }
+
+            if (isset($_GET['dbg'])) {
+                $this->d(
+                    [
+                        'request' => $this->request,
+                        'route' => $route,
+                        'controllerExists' => class_exists($route->controllerClassName),
+                        'moduleExists' => class_exists($route->moduleClassName),
+                        'session' => $_SESSION,
+                    ]
+                );
+            }
+
+            parent::__construct(
+                config: $config,
+                route: $route,
+                envPath: '../',
+            );
+
+            /**
+             * Запуск обработчика
+             */
+            if ($route->controllerClassName === null || !class_exists($route->controllerClassName)) {
+                throw new NotFoundHttpException();
+            }
+
             $controller = self::createObject($route->controllerClassName);
             if (!method_exists($controller, $route->actionName)) {
                 throw new NotFoundHttpException();
             }
+
             $this->returnResponse($controller->{$route->actionName}(...$this->getParams()));
+        } catch (NotAllowedHttpException) {
+            $this->throwNotAllowedError();
         } catch (NotFoundHttpException|DataNotFoundException) {
-            header('HTTP/1.0 404 Not Found', true, 404);
+            $this->throwNotFoundError();
         } catch (UnauthorizedHttpException) {
-            header('HTTP/1.0 401 Not Allowed', true, 401);
+            $this->throwUnauthorizedError();
         }
     }
 
@@ -98,6 +101,9 @@ class WebApp extends App
         return array_values($params);
     }
 
+    /**
+     * @throws NotAllowedHttpException
+     */
     private function getRoute(): AppRouteDto
     {
         $routeWithGetParams = explode('?', $_SERVER['REQUEST_URI']);
@@ -110,6 +116,13 @@ class WebApp extends App
         }
         $routeArray = explode('/', $routeWithGetParams[0]);
         $controllerTypeName = ucfirst($routeArray[1]);
+
+        if (!enum_exists(ControllerTypeEnum::{$controllerTypeName})) {
+            throw new NotAllowedHttpException();
+        } else {
+            $controllerTypeName = ControllerTypeEnum::{$controllerTypeName};
+        }
+
         $controllerName = isset($routeArray[3]) ? ucfirst($routeArray[3]) . 'Controller' : null;
         $moduleName = isset($routeArray[2])
             ? ucfirst($routeArray[2])
@@ -196,5 +209,26 @@ class WebApp extends App
         }
 
         return $result;
+    }
+
+    #[NoReturn]
+    private function throwNotFoundError(): void
+    {
+        header('HTTP/1.0 404 Not Found', true, 404);
+        die();
+    }
+
+    #[NoReturn]
+    private function throwUnauthorizedError(): void
+    {
+        header('HTTP/1.0 403 Unauthorized', true, 403);
+        die();
+    }
+
+    #[NoReturn]
+    private function throwNotAllowedError(): void
+    {
+        header('HTTP/1.0 401 Not Allowed', true, 401);
+        die();
     }
 }
