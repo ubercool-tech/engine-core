@@ -126,6 +126,14 @@ abstract class App
     ): Object
     {
         $instantiateArguments = [];
+
+        /**
+         * Класс хранит конфиг в статическом методе
+         */
+        if ($objectConfig === null && method_exists($class, 'getConfig')) {
+            $objectConfig->config = $class::getConfig();
+        }
+
         /**
          * Прямой переданный конфиг
          */
