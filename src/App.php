@@ -89,6 +89,7 @@ abstract class App
      * @return Object
      *
      * @throws ReflectionException
+     * @throws CollectionIntegrityException
      */
     public static function createObject(
         string $class,
@@ -141,10 +142,18 @@ abstract class App
                  * @var ConfigurableDto $instanceDependency
                  */
                 foreach ($class::getConfig()->getElements() as $instanceDependency) {
-                    $dependency = $this->mergedAppConfig->getElementBy('interface', $instanceDependency->interface)
+                    $existingDependency = $this->mergedAppConfig->getElementBy('interface', $instanceDependency->interface)
                         ?? $this->mergedAppConfig->getElementBy('class', $instanceDependency->class)
                         ?? null;
-                    if ($dependency === null) {
+                    if ($existingDependency === null) {
+
+                        $this->container[$instanceDependency->interface ?? $instanceDependency->class] =
+                            $this->instantiate(
+                                class: $instanceDependency->class,
+                                objectConfig: $instanceDependency->config,
+                                fillContainer: true,
+                            );
+
                         $this->mergedAppConfig->mergeWith(
                             new ConfigurableDtoCollection($instanceDependency)
                         );
@@ -194,7 +203,6 @@ abstract class App
         if ($constructor) {
             foreach ($constructor->getParameters() as $constructorParameter) {
                 $argumentClass = $constructorParameter->getType()->getName();
-
                 if (
                     !isset($instantiateArguments[$constructorParameter->name])
                     && isset($this->container[$argumentClass])
@@ -253,6 +261,7 @@ abstract class App
      * @return void
      *
      * @throws ReflectionException
+     * @throws CollectionIntegrityException
      */
     public function setComponent(ConfigurableDto $configurableDto): void
     {
