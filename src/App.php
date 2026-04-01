@@ -118,6 +118,7 @@ abstract class App
      * @return Object
      *
      * @throws ReflectionException
+     * @throws CollectionIntegrityException
      */
     private function instantiate(
         ?string $class = null,
@@ -130,8 +131,26 @@ abstract class App
         /**
          * Класс хранит конфиг в статическом методе
          */
-        if ($objectConfig === null && method_exists($class, 'getConfig')) {
-            $objectConfig->config = $class::getConfig();
+        if (
+            $objectConfig === null
+            && class_exists($class)
+            && is_subclass_of($class, ModuleInterface::class)
+        ) {
+            if (is_callable([$class, 'getConfig'])) {
+                /**
+                 * @var ConfigurableDto $instanceDependency
+                 */
+                foreach ($class::getConfig()->getElements() as $instanceDependency) {
+                    $dependency = $this->mergedAppConfig->getElementBy('interface', $instanceDependency->interface)
+                        ?? $this->mergedAppConfig->getElementBy('class', $instanceDependency->class)
+                        ?? null;
+                    if ($dependency === null) {
+                        $this->mergedAppConfig->mergeWith(
+                            new ConfigurableDtoCollection($instanceDependency)
+                        );
+                    }
+                }
+            }
         }
 
         /**
@@ -149,7 +168,7 @@ abstract class App
                     );
                 } else {
                     // Variadic arguments
-                    if (is_array(is_array($config->value))) {
+                    if (is_array($config->value)) {
                         $instantiateArguments = $config->value;
                     } elseif ($config->value instanceof ConfigurableDtoCollection) {
                         /**
