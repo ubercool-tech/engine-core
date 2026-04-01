@@ -2,7 +2,7 @@
 
 namespace Engine\Component\Engine\Controller;
 
-abstract class WebController extends RequiredAuthenticationController
+abstract class WebController
 {
     public function render(string $viewName, array $params = []
     ) {

@@ -16,13 +16,14 @@ use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
 use Engine\Component\Engine\Exception\Http\NotAllowedHttpException;
 use Engine\Component\Engine\Exception\Http\NotFoundHttpException;
 use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
+use Engine\Component\Engine\Object\Interface\UserInterface;
 use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
 
 class WebApp extends App
 {
     public WebAppRequestDto $request;
-    public ?UserDto $user {
+    public ?UserInterface $user {
         get {
             return $_SESSION['Auth'];
         }
@@ -30,12 +31,15 @@ class WebApp extends App
 
     /**
      * @param AbstractConfig $config
+     * @param string $envPath
      * @param AppRouteDto|null $route
      *
-     * @throws ReflectionException|CollectionIntegrityException
+     * @throws CollectionIntegrityException
+     * @throws ReflectionException
      */
     public function __construct(
-        AbstractConfig $config,
+        protected AbstractConfig $config,
+        public string $envPath = '../',
         ?AppRouteDto $route = null,
     ) {
         try {
@@ -62,6 +66,7 @@ class WebApp extends App
                         'controllerExists' => class_exists($route->controllerClassName),
                         'moduleExists' => class_exists($route->moduleClassName),
                         'session' => $_SESSION,
+                        'envPath' => $envPath
                     ]
                 );
             }
@@ -69,7 +74,7 @@ class WebApp extends App
             parent::__construct(
                 config: $config,
                 route: $route,
-                envPath: '../',
+                envPath: $envPath,
             );
 
             /**

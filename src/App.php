@@ -12,10 +12,10 @@ use Engine\Component\Engine\Dto\ConfigurableDtoCollection;
 use Engine\Component\Engine\Dto\ConfigurableParamDto;
 use Engine\Component\Engine\Dto\ConfigurableParamDtoCollection;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
+use Engine\Component\Engine\Interface\AuthenticationServiceInterface;
 use Engine\Component\Engine\Interface\ModuleInterface;
 use Engine\Component\Logger\Interface\LoggerInterface;
 use Engine\Component\Trait\DebugTrait;
-use Module\User\Auth\Service\Interface\AuthServiceInterface;
 use ReflectionClass;
 use ReflectionException;
 
@@ -27,7 +27,7 @@ abstract class App
     public static self $instance;
     public DbInterface $db;
     public LoggerInterface $logger;
-    public AuthServiceInterface $auth;
+    public AuthenticationServiceInterface $auth;
     private array $container = [];
 
     private ConfigurableDtoCollection $mergedAppConfig;
@@ -137,12 +137,22 @@ abstract class App
                 if ($config->value instanceof ConfigurableDto) {
                     $instantiateArguments[$config->name] = $this->instantiate(
                         class: $config->value->class,
-                        objectConfig: $config->value->objectConfig ?? null,
+                        objectConfig: $config->value->config ?? null,
                     );
                 } else {
                     // Variadic arguments
-                    if (is_array($config->value)) {
+                    if (is_array(is_array($config->value))) {
                         $instantiateArguments = $config->value;
+                    } elseif ($config->value instanceof ConfigurableDtoCollection) {
+                        /**
+                         * @var ConfigurableDto $variadicInstance
+                         */
+                        foreach ($config->value->getElements() as $variadicInstance) {
+                            $instantiateArguments[$config->name] = $this->instantiate(
+                                class: $variadicInstance->class,
+                                objectConfig: $variadicInstance->config ?? null,
+                            );
+                        }
                     } else {
                         $instantiateArguments[$config->name] = $config->value;
                     }

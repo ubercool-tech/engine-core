@@ -6,8 +6,10 @@ use Engine\App;
 use Engine\Component\Engine\Abstract\AbstractConfig;
 use Engine\Component\Engine\Dto\AppRouteDto;
 use Engine\Component\Engine\Enum\ControllerTypeEnum;
+use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
 use Engine\Component\Engine\Exception\Common\EngineException;
 use InvalidArgumentException;
+use ReflectionException;
 
 /**
  * Запуск скрипта из консоли
@@ -16,7 +18,15 @@ use InvalidArgumentException;
  */
 class ConsoleApp extends App
 {
-    public function __construct(AbstractConfig $config)
+    /**
+     * @throws CollectionIntegrityException
+     * @throws ReflectionException
+     * @throws EngineException
+     */
+    public function __construct(
+        AbstractConfig $config,
+        string $envPath = '.'
+    )
     {
         $route = $this->getRoute();
 
@@ -31,7 +41,7 @@ class ConsoleApp extends App
         parent::__construct(
             config: $config,
             route: $route,
-            envPath: '.',
+            envPath: $envPath,
         );
 
         /**
@@ -41,7 +51,8 @@ class ConsoleApp extends App
         $controller->{$route->actionName}(...$this->getParams());
     }
 
-    private function getParams() {
+    private function getParams(): array
+    {
         global $argv;
         $params = $argv;
         unset($params[0], $params[1]);
@@ -49,6 +60,9 @@ class ConsoleApp extends App
         return array_values($params);
     }
 
+    /**
+     * @throws EngineException
+     */
     private function getRoute(): AppRouteDto
     {
         global $argv;
@@ -74,9 +88,8 @@ class ConsoleApp extends App
             'controllerClassName' => $controllerClassName,
             'controllerType' => ControllerTypeEnum::console
         ];
-        if (isset($routeArray[2])) {
-            $params['actionName'] = 'action' . ucfirst($routeArray[2] ?? 'Index');
-        }
+
+        $params['actionName'] = 'action' . ucfirst($routeArray[2] ?? 'Index');
 
         return new AppRouteDto(...$params);
     }
