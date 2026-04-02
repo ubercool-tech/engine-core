@@ -2,11 +2,11 @@
 
 namespace Engine\Component\FileProcessor\Service\Processor;
 
+use Engine\Component\Engine\Object\StringCollection;
 use Engine\Component\FileProcessor\Entity\AbstractFile;
 use Engine\Component\FileProcessor\Entity\CommonFile;
 use Engine\Component\FileProcessor\Interface\File\MovableFileInterface;
 use Engine\Component\FileProcessor\Interface\Processor\FileMoveProcessorInterface;
-use Module\Common\Component\StringCollection;
 
 class CommonFileProcessor implements FileMoveProcessorInterface
 {

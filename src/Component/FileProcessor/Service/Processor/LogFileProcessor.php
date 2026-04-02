@@ -3,13 +3,13 @@
 namespace Engine\Component\FileProcessor\Service\Processor;
 
 use Engine\Component\Engine\Exception\Common\EngineException;
+use Engine\Component\Engine\Object\StringCollection;
 use Engine\Component\FileProcessor\Entity\AbstractFile;
 use Engine\Component\FileProcessor\Entity\LogFile;
 use Engine\Component\FileProcessor\Interface\File\ReadableFileInterface;
 use Engine\Component\FileProcessor\Interface\File\WritableFileInterface;
 use Engine\Component\FileProcessor\Interface\Processor\FileReadProcessorInterface;
 use Engine\Component\FileProcessor\Interface\Processor\FileWriteProcessorInterface;
-use Module\Common\Component\StringCollection;
 
 class LogFileProcessor implements FileWriteProcessorInterface, FileReadProcessorInterface
 {

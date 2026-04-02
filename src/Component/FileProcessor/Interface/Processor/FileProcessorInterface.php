@@ -2,7 +2,7 @@
 
 namespace Engine\Component\FileProcessor\Interface\Processor;
 
-use Module\Common\Component\StringCollection;
+use Engine\Component\Engine\Object\StringCollection;
 
 interface FileProcessorInterface
 {

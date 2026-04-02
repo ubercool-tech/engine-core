@@ -2,13 +2,13 @@
 
 namespace Engine\Component\FileProcessor\Service\Processor;
 
+use Engine\Component\Engine\Object\StringCollection;
 use Engine\Component\FileProcessor\entity\AbstractFile;
 use Engine\Component\FileProcessor\Entity\XlsxFile;
 use Engine\Component\FileProcessor\Interface\File\ReadableFileInterface;
 use Engine\Component\FileProcessor\Interface\File\WritableFileInterface;
 use Engine\Component\FileProcessor\Interface\Processor\FileReadProcessorInterface;
 use Engine\Component\FileProcessor\Interface\Processor\FileWriteProcessorInterface;
-use Module\Common\Component\StringCollection;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class XlsxFileProcessor implements FileWriteProcessorInterface, FileReadProcessorInterface
