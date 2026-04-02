@@ -19,6 +19,7 @@ use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
 use Engine\Component\Engine\Object\Interface\UserInterface;
 use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
+use Throwable;
 
 class WebApp extends App
 {
@@ -121,7 +122,11 @@ class WebApp extends App
         }
         $routeArray = explode('/', $routeWithGetParams[0]);
         $controllerTypeName = ucfirst($routeArray[1]);
-        $controllerType = ControllerTypeEnum::{strtolower($routeArray[1])} ?? throw new NotAllowedHttpException();
+        try {
+            $controllerType = ControllerTypeEnum::{strtolower($routeArray[1])};
+        } catch (Throwable) {
+            throw new NotAllowedHttpException();
+        }
         $controllerName = isset($routeArray[3]) ? ucfirst($routeArray[3]) . 'Controller' : null;
         $moduleName = isset($routeArray[2])
             ? ucfirst($routeArray[2])

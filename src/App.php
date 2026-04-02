@@ -156,25 +156,23 @@ abstract class App
                 if ($config->value instanceof ConfigurableDto) {
                     $instantiateArguments[$config->name] = $this->instantiate(
                         class: $config->value->class,
-                        objectConfig: $config->value->config ?? null,
+                        objectConfig: $config->value ?? null,
                     );
-                } else {
+                } elseif (is_array($config->value)) {
                     // Variadic arguments
-                    if (is_array($config->value)) {
-                        $instantiateArguments = $config->value;
-                    } elseif ($config->value instanceof ConfigurableDtoCollection) {
-                        /**
-                         * @var ConfigurableDto $variadicInstance
-                         */
-                        foreach ($config->value->getElements() as $variadicInstance) {
-                            $instantiateVariadicArguments[] = $this->instantiate(
-                                class: $variadicInstance->class,
-                                objectConfig: $variadicInstance->config ?? null,
-                            );
-                        }
-                    } else {
-                        $instantiateArguments[$config->name] = $config->value;
+                    $instantiateVariadicArguments = $config->value;
+                } elseif ($config->value instanceof ConfigurableDtoCollection) {
+                    /**
+                     * @var ConfigurableDto $variadicInstance
+                     */
+                    foreach ($config->value->getElements() as $variadicInstance) {
+                        $instantiateVariadicArguments[] = $this->instantiate(
+                            class: $variadicInstance->class,
+                            objectConfig: $variadicInstance->config ?? null,
+                        );
                     }
+                } else {
+                    $instantiateArguments[$config->name] = $config->value;
                 }
             }
         }
@@ -213,7 +211,6 @@ abstract class App
                     $appParamConfig = $this->mergedAppConfig->getElementBy('interface', $argumentClass)
                         ?? $this->mergedAppConfig->getElementBy('class', $argumentClass)
                         ?? null;
-
                     if ($appParamConfig) {
                         $orderedInstantiateArguments[] = $this
                             ->instantiate(
@@ -295,6 +292,9 @@ abstract class App
         }
     }
 
+    /**
+     * @return ConfigurableDtoCollection
+     */
     public function getConfig(): ConfigurableDtoCollection
     {
         return $this->mergedAppConfig;
