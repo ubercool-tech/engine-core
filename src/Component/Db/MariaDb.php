@@ -9,6 +9,7 @@ use Engine\Component\Logger\Dto\LogMessage;
 use Engine\Component\Logger\Interface\LoggerInterface;
 use InvalidArgumentException;
 use mysqli;
+use mysqli_sql_exception;
 use mysqli_stmt;
 
 class MariaDb implements DbInterface
@@ -151,28 +152,7 @@ class MariaDb implements DbInterface
             $fieldsSql = implode(
                 ', ',
                 array_map(
-                    function (string $f): string {
-
-                        if ($f === '*') {
-                            return '*';
-                        }
-
-                        if (str_contains($f, '.')) {
-                            [$table, $column] = explode('.', $f, 2);
-
-                            if ($column === '*') {
-                                return '`' . $this->escapeIdentifier($table) . '`.*';
-                            }
-
-                            return '`'
-                                . $this->escapeIdentifier($table)
-                                . '`.`'
-                                . $this->escapeIdentifier($column)
-                                . '`';
-                        }
-
-                        return '`' . $this->escapeIdentifier($f) . '`';
-                    },
+                    fn (string $f) => $this->escapeField(str_replace(',', '.', $f)),
                     $fields
                 )
             );
@@ -209,7 +189,7 @@ class MariaDb implements DbInterface
             $orderBySql = ' ORDER BY ' . implode(', ', $parts);
         }
 
-        $limitSql = $limit !== null ? ' LIMIT ' . (int)$limit : '';
+        $limitSql = $limit !== null ? ' LIMIT ' . (int) $limit : '';
 
         $sql = 'SELECT ' . $fieldsSql
             . ' FROM `' . $this->escapeIdentifier($destinationName) . '`'
@@ -561,7 +541,11 @@ class MariaDb implements DbInterface
      */
     private function prepareAndExecute(string $sql, array $params): mysqli_stmt
     {
-        $stmt = $this->connection->prepare($sql);
+        try {
+            $stmt = $this->connection->prepare($sql);
+        } catch (Mysqli_sql_exception)  {
+            $stmt = false;
+        }
 
         if ($stmt === false) {
             $this->fail('Error while PREPARE', $sql);
@@ -621,6 +605,42 @@ class MariaDb implements DbInterface
     private function escapeIdentifier(string $identifier): string
     {
         return str_replace('`', '``', $identifier);
+    }
+
+    private function escapeField(string $field): string
+    {
+        $field = trim($field);
+
+        if ($field === '*') {
+            return '*';
+        }
+
+        // --- AS ---
+        if (stripos($field, ' as ') !== false) {
+            [$left, $alias] = preg_split('/\s+as\s+/i', $field);
+
+            return $this->escapeField($left)
+                . ' AS `'
+                . $this->escapeIdentifier($alias)
+                . '`';
+        }
+
+        // --- table.column ---
+        if (str_contains($field, '.')) {
+            [$table, $column] = explode('.', $field, 2);
+
+            if ($column === '*') {
+                return '`' . $this->escapeIdentifier($table) . '`.*';
+            }
+
+            return '`'
+                . $this->escapeIdentifier($table)
+                . '`.`'
+                . $this->escapeIdentifier($column)
+                . '`';
+        }
+
+        return '`' . $this->escapeIdentifier($field) . '`';
     }
 
     /**
