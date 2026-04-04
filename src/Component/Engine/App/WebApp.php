@@ -21,6 +21,7 @@ use Engine\Component\Helper\StringHelper;
 use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
 use Throwable;
+use TypeError;
 
 class WebApp extends App
 {
@@ -93,7 +94,7 @@ class WebApp extends App
             $this->returnResponse($controller->{$route->actionName}(...$this->getParams()));
         } catch (NotAllowedHttpException) {
             $this->throwNotAllowedError();
-        } catch (NotFoundHttpException|DataNotFoundException) {
+        } catch (NotFoundHttpException|DataNotFoundException|TypeError) {
             $this->throwNotFoundError();
         } catch (UnauthorizedHttpException) {
             $this->throwUnauthorizedError();
