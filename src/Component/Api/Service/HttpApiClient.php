@@ -68,7 +68,7 @@ class HttpApiClient implements HttpApiClientInterface
                 httpCode: $matches[1] ?? null,
                 rawResponse: $response,
                 contentType: ContentTypeEnum::from(
-                    str_replace('Content-Type: ', '', $http_response_header[8])
+                    str_replace('Content-Type: ', '', (http_get_last_response_headers())[8])
                     // cookie SEARCH!
                 ),
                 duration: new DateTimeImmutable()->setTimestamp((microtime() - $timeStart) * 1000),
@@ -78,7 +78,7 @@ class HttpApiClient implements HttpApiClientInterface
                             name: explode(': ', $item)[0],
                             value: explode(': ', $item)[1]
                         ),
-                        $http_response_header,
+                        http_get_last_response_headers(),
                     )
                 ),
             );
@@ -92,7 +92,7 @@ class HttpApiClient implements HttpApiClientInterface
                     'request' => $request,
                     'response' =>
                         [
-                            'headers' => $http_response_header,
+                            'headers' => http_get_last_response_headers(),
                         ]
                 ],
             );

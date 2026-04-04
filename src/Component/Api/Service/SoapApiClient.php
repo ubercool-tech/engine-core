@@ -25,7 +25,7 @@ class SoapApiClient implements SoapApiClientInterface
 
     public function __construct(
         private readonly LoggerInterface $logger,
-        private readonly NameValueDtoCollection $defaultOptions = new NameValueDtoCollection(),
+        private readonly ?NameValueDtoCollection $defaultOptions = new NameValueDtoCollection(),
     ) {}
 
     /**

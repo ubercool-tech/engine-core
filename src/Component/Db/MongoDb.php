@@ -2,11 +2,11 @@
 
 namespace Engine\Component\Db;
 
-use Engine\component\db\exception\DatabaseException;
+use Engine\Component\Db\exception\DatabaseException;
 use Engine\Component\Db\Exception\DataNotFoundException;
-use Engine\component\db\interface\DbInterface;
+use Engine\Component\Db\Interface\DbInterface;
 use Engine\Component\Engine\Exception\Common\EngineException;
-use Engine\component\logger\Interface\LoggerInterface;
+use Engine\Component\logger\Interface\LoggerInterface;
 use MongoDB\Driver\BulkWrite;
 use MongoDB\Driver\Command;
 use MongoDB\Driver\Exception\Exception;

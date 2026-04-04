@@ -6,6 +6,7 @@ use ArrayAccess;
 use Countable;
 use DateTimeInterface;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
+use Engine\Component\Engine\Exception\Collection\CollectionTypeException;
 use Iterator;
 
 abstract class AbstractCollection implements ArrayAccess, Iterator, Countable

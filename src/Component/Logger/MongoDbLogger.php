@@ -2,7 +2,7 @@
 
 namespace Engine\Component\Logger;
 
-use Engine\component\db\exception\DatabaseException;
+use Engine\Component\Db\exception\DatabaseException;
 use Engine\Component\Helper\ObjectHelper;
 use Engine\Component\Logger\Dto\LogMessage;
 use Engine\Component\Logger\Enum\LogLevelEnum;

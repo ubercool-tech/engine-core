@@ -12,6 +12,7 @@ use Engine\Component\Engine\Dto\ConfigurableDtoCollection;
 use Engine\Component\Engine\Dto\ConfigurableParamDto;
 use Engine\Component\Engine\Dto\ConfigurableParamDtoCollection;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
+use Engine\Component\Engine\Exception\Common\EngineException;
 use Engine\Component\Engine\Interface\AuthenticationServiceInterface;
 use Engine\Component\Engine\Interface\ModuleInterface;
 use Engine\Component\Logger\Interface\LoggerInterface;
@@ -29,26 +30,29 @@ abstract class App
     public LoggerInterface $logger;
     public AuthenticationServiceInterface $auth;
     private array $container = [];
+    private ?string $currentLoadingModuleName = null;
 
     private ConfigurableDtoCollection $mergedAppConfig;
 
     /**
      * @throws ReflectionException
      * @throws CollectionIntegrityException
+     * @throws EngineException
      */
     public function __construct(
         protected AbstractConfig $config,
         public AppRouteDto $route,
-        protected string $envPath,
+        protected string $appRootPath,
     )
     {
-        $dotenv = Dotenv::createImmutable($envPath);
+        $dotenv = Dotenv::createImmutable($appRootPath);
         $dotenv->load();
         foreach ($_ENV as $name => $value) {
             putenv($name . '=' . $value);
         }
 
         $this->mergedAppConfig = $config->getConfig();
+
         /**
          * Конфиг подвязанный к конкретному модулю (может быть пустой)
          */
@@ -90,6 +94,7 @@ abstract class App
      *
      * @throws ReflectionException
      * @throws CollectionIntegrityException
+     * @throws EngineException
      */
     public static function createObject(
         string $class,
@@ -101,13 +106,11 @@ abstract class App
             return $app->container[$class];
         }
 
-        if (
-            class_exists($class)
-            && is_subclass_of($class, ModuleInterface::class)
-        ) {
-            $app->loadModuleDependencies($class);
+        if (!class_exists($class)) {
+            throw new EngineException('Class ' . $class . ' not found');
         }
 
+        $app->loadModuleConfigByClass($class);
 
         return $app->instantiate(
             class: $class,
@@ -127,7 +130,7 @@ abstract class App
      * @return Object
      *
      * @throws ReflectionException
-     * @throws CollectionIntegrityException
+     * @throws CollectionIntegrityException|EngineException
      */
     private function instantiate(
         ?string $class = null,
@@ -135,15 +138,15 @@ abstract class App
         ?bool $fillContainer = false
     ): Object
     {
-        $instantiateArguments = [];
-        $instantiateVariadicArguments = [];
+        $temporaryInstantiatedArguments = [];
+        $orderedArgumentsNames = [];
+        $variadicArgumentsNames = [];
 
-        if (
-            class_exists($class)
-            && is_subclass_of($class, ModuleInterface::class)
-        ) {
-            $this->loadModuleDependencies($class);
+        if (!class_exists($class) && !interface_exists($class)) {
+            throw new EngineException('Class or interface ' . $class . ' not found');
         }
+
+        $this->loadModuleConfigByClass($class);
 
         /**
          * Прямой переданный конфиг
@@ -154,85 +157,120 @@ abstract class App
              */
             foreach ($objectConfig->config->getElements() as $config) {
                 if ($config->value instanceof ConfigurableDto) {
-                    $instantiateArguments[$config->name] = $this->instantiate(
+                    $temporaryInstantiatedArguments[$config->name] = $this->instantiate(
                         class: $config->value->class,
                         objectConfig: $config->value ?? null,
                     );
                 } elseif (is_array($config->value)) {
                     // Variadic arguments
-                    $instantiateVariadicArguments = $config->value;
+                    $temporaryInstantiatedArguments[$config->name] = $config->value;
                 } elseif ($config->value instanceof ConfigurableDtoCollection) {
                     /**
                      * @var ConfigurableDto $variadicInstance
                      */
                     foreach ($config->value->getElements() as $variadicInstance) {
-                        $instantiateVariadicArguments[] = $this->instantiate(
+                        $temporaryInstantiatedArguments[$config->name][] = $this->instantiate(
                             class: $variadicInstance->class,
-                            objectConfig: $variadicInstance->config ?? null,
+                            objectConfig: $variadicInstance ?? null,
                         );
                     }
                 } else {
-                    $instantiateArguments[$config->name] = $config->value;
+                    $temporaryInstantiatedArguments[$config->name] = $config->value;
                 }
             }
         }
 
-        $orderedInstantiateArguments = [];
         /**
          * Внедрение зависимостей из контейнера
          */
         $constructor = new ReflectionClass($class)->getConstructor();
         if ($constructor) {
             foreach ($constructor->getParameters() as $constructorParameter) {
+                /**
+                 * Variadic Аргументы могут быть только переданы как прямой конфиг
+                 * Инстациатор добавляет эти аргументы всегда после всех остальных аргументов
+                 */
                 if ($constructorParameter->isVariadic()) {
-                    break;
+                    $variadicArgumentsNames[] = $constructorParameter->name;
+                    continue;
+                } else {
+                    $orderedArgumentsNames[] = $constructorParameter->name;
                 }
-                $argumentClass = $constructorParameter->getType()->getName();
-                if (
-                    !isset($instantiateArguments[$constructorParameter->name])
-                    && isset($this->container[$argumentClass])
-                ) {
-                    /**
-                     * Кейс в конфиге нет прямого указания реализации, но в контейнере уже есть нужный класс
-                     */
-                    $orderedInstantiateArguments[] = $this->container[$argumentClass];
-                } elseif ($fillContainer) {
-                    /**
-                     * Приоритет DI:
-                     * 1 - Конфиг переданный в настройках класса
-                     * 2 - Конфиг по интерфейсу класса
-                     * 3 - Конфиг по имени класса
-                     */
-                    if (isset($instantiateArguments[$constructorParameter->name])) {
-                        $orderedInstantiateArguments[] = $instantiateArguments[$constructorParameter->name];
-                        continue;
-                    }
 
-                    $appParamConfig = $this->mergedAppConfig->getElementBy('interface', $argumentClass)
-                        ?? $this->mergedAppConfig->getElementBy('class', $argumentClass)
-                        ?? null;
-                    if ($appParamConfig) {
-                        $orderedInstantiateArguments[] = $this
-                            ->instantiate(
-                                class: $appParamConfig->class,
-                                objectConfig: $appParamConfig,
-                                fillContainer: true,
-                            );
-                    } elseif (class_exists($argumentClass)) {
-                        $orderedInstantiateArguments[] = $this
-                            ->instantiate(
-                                class: $argumentClass,
-                                fillContainer: true,
-                            );
+
+                /**
+                 * Приоритет инстанциации класса с DI:
+                 * 1 - Конфиг или значение переданные в настройках класса
+                 * 2 - Ранее загруженный в контейнер экземпляр класса
+                 * 3 - Инстанс по конфигу интерфейса класса в конфигурации контейнера
+                 * 4 - Инстанс по конфигу целевого класса в конфигурации контейнера
+                 * 5 - Попытка инстанциации класса (с учетом инстансов и конфиг в контейнере)
+                 * 6 - Дефолтное значение из класса (если тип аргумента - класс)
+                 */
+
+                // 1
+                if (isset($temporaryInstantiatedArguments[$constructorParameter->name])) {
+                    continue;
+                }
+
+                $parameterType = $constructorParameter->getType();
+                if ($parameterType->isBuiltin()) {
+                    if ($constructorParameter->isDefaultValueAvailable()) {
+                        $temporaryInstantiatedArguments[$constructorParameter->name] = $constructorParameter->getDefaultValue();
                     }
+                    continue;
+                }
+
+                // 2
+                $argumentClass = $parameterType->getName();
+                if (isset($this->container[$argumentClass])) {
+                    $temporaryInstantiatedArguments[$constructorParameter->name] = $this->container[$argumentClass];
+                    continue;
+                }
+
+                // 3, 4
+                $appParamConfig = $this->mergedAppConfig->getElementBy('interface', $argumentClass) // 3
+                    ?? $this->mergedAppConfig->getElementBy('class', $argumentClass) // 4
+                    ?? null;
+
+                if ($appParamConfig) {
+                    $temporaryInstantiatedArguments[$constructorParameter->name] = $this
+                        ->instantiate(
+                            class: $appParamConfig->class,
+                            objectConfig: $appParamConfig,
+                            fillContainer: true,
+                        );
+                    continue;
+                }
+
+                // 5
+                if (class_exists($class) || interface_exists($class)) {
+                    $temporaryInstantiatedArguments[$constructorParameter->name] = $this
+                        ->instantiate(
+                            class: $argumentClass,
+                        );
+                    continue;
+                }
+
+                if ($constructorParameter->isDefaultValueAvailable()) {
+                    $temporaryInstantiatedArguments[$constructorParameter->name] = $constructorParameter->getDefaultValue();
                 }
             }
         }
-        $orderedInstantiateArguments = [
-            ...$orderedInstantiateArguments,
-            ...$instantiateVariadicArguments
-        ];
-        $instance = new $class(...$orderedInstantiateArguments);
+        $finalArgumentArray = [];
+
+        foreach ($orderedArgumentsNames as $orderedArgumentName) {
+            $finalArgumentArray[] = $temporaryInstantiatedArguments[$orderedArgumentName];
+        }
+        foreach ($variadicArgumentsNames as $variadicArgumentName) {
+            if (isset($temporaryInstantiatedArguments[$variadicArgumentName])) {
+                foreach ($temporaryInstantiatedArguments[$variadicArgumentName] as $variadicArgument) {
+                    $finalArgumentArray[] = $variadicArgument;
+                }
+            }
+        }
+
+        $instance = new $class(...$finalArgumentArray);
 
         if ($fillContainer) {
             $this->container[$class] = $instance;
@@ -262,32 +300,47 @@ abstract class App
     }
 
     /**
-     * @throws ReflectionException
+     * @param string $class
+     *
+     * @return void
+     *
      * @throws CollectionIntegrityException
+     * @throws ReflectionException
      */
-    public function loadModuleDependencies(string $class): void
+    private function loadModuleConfigByClass(string $class): void
     {
-        /**
-         * Класс хранит конфиг в статическом методе
-         *
-         * @var ConfigurableDto $instanceDependency
-         */
-        foreach ($class::getConfig()->getElements() as $instanceDependency) {
-            $existingDependency = $this->mergedAppConfig->getElementBy('interface', $instanceDependency->interface)
-                ?? $this->mergedAppConfig->getElementBy('class', $instanceDependency->class)
-                ?? null;
-            if ($existingDependency === null) {
+        if (substr($class, 0, 7)  === ('Module' . '\\')) {
+            $moduleName = explode('\\', $class)[1];
 
-                $this->container[$instanceDependency->interface ?? $instanceDependency->class] =
-                    $this->instantiate(
-                        class: $instanceDependency->class,
-                        objectConfig: $instanceDependency->config,
-                        fillContainer: true,
-                    );
+            $path = $this->appRootPath . 'Module' . DIRECTORY_SEPARATOR  .
+                $moduleName . DIRECTORY_SEPARATOR .
+                $moduleName . 'Module.php';
+            if (is_file($path)) {
+                require_once($path);
 
-                $this->mergedAppConfig->mergeWith(
-                    new ConfigurableDtoCollection($instanceDependency)
-                );
+                $fullClassName = 'Module' . '\\' . $moduleName . '\\' . $moduleName . 'Module';
+
+                if (
+                    class_exists($fullClassName)
+                    && is_subclass_of($fullClassName, ModuleInterface::class)
+                    && !isset($this->container[$fullClassName])
+                ) {
+                    /**
+                     * Модуль хранит конфиг в статическом методе
+                     *
+                     * @var ConfigurableDto $instanceDependency
+                     */
+                    foreach ($fullClassName::getConfig()->getElements() as $instanceDependency) {
+                        $existingDependency = $this->mergedAppConfig->getElementBy('interface', $instanceDependency->interface)
+                            ?? $this->mergedAppConfig->getElementBy('class', $instanceDependency->class)
+                            ?? null;
+                        if ($existingDependency === null) {
+                            $this->mergedAppConfig = $this->mergedAppConfig->mergeWith(
+                                new ConfigurableDtoCollection($instanceDependency)
+                            );
+                        }
+                    }
+                }
             }
         }
     }

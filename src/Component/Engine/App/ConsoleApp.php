@@ -25,7 +25,7 @@ class ConsoleApp extends App
      */
     public function __construct(
         AbstractConfig $config,
-        string $envPath = '.'
+        string $appRootPath = '.'
     )
     {
         $route = $this->getRoute();
@@ -41,7 +41,7 @@ class ConsoleApp extends App
         parent::__construct(
             config: $config,
             route: $route,
-            envPath: $envPath,
+            appRootPath: $appRootPath,
         );
 
         /**

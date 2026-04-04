@@ -17,6 +17,7 @@ use Engine\Component\Engine\Exception\Http\NotAllowedHttpException;
 use Engine\Component\Engine\Exception\Http\NotFoundHttpException;
 use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
 use Engine\Component\Engine\Object\Interface\UserInterface;
+use Engine\Component\Helper\StringHelper;
 use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
 use Throwable;
@@ -32,7 +33,7 @@ class WebApp extends App
 
     /**
      * @param AbstractConfig $config
-     * @param string $envPath
+     * @param string $appRootPath
      * @param AppRouteDto|null $route
      *
      * @throws CollectionIntegrityException
@@ -40,7 +41,7 @@ class WebApp extends App
      */
     public function __construct(
         protected AbstractConfig $config,
-        public string $envPath = '../',
+        public string $appRootPath = '../',
         ?AppRouteDto $route = null,
     ) {
         try {
@@ -58,7 +59,6 @@ class WebApp extends App
             if (session_status() !== PHP_SESSION_ACTIVE) {
                 session_start();
             }
-
             if (isset($_GET['dbg'])) {
                 $this->d(
                     [
@@ -67,7 +67,7 @@ class WebApp extends App
                         'controllerExists' => class_exists($route->controllerClassName),
                         'moduleExists' => class_exists($route->moduleClassName),
                         'session' => $_SESSION,
-                        'envPath' => $envPath
+                        'appRootPath' => $appRootPath
                     ]
                 );
             }
@@ -75,7 +75,7 @@ class WebApp extends App
             parent::__construct(
                 config: $config,
                 route: $route,
-                envPath: $envPath,
+                appRootPath: $appRootPath,
             );
 
             /**
@@ -100,7 +100,7 @@ class WebApp extends App
         }
     }
 
-    private function getParams() {
+    protected function getParams() {
         $params = explode('/', $_SERVER['REQUEST_URI']);
         unset($params[0], $params[1], $params[2], $params[3], $params[4]);
 
@@ -110,7 +110,7 @@ class WebApp extends App
     /**
      * @throws NotAllowedHttpException
      */
-    private function getRoute(): AppRouteDto
+    protected function getRoute(): AppRouteDto
     {
         $routeWithGetParams = explode('?', $_SERVER['REQUEST_URI']);
         if (isset($routeWithGetParams[1])) {
@@ -140,7 +140,9 @@ class WebApp extends App
             'controllerClassName' => $controllerName
                 ? 'Module\\' . $moduleName . '\\Controller\\' . $controllerTypeName . '\\' . $controllerName
                 : null,
-            'actionName' => isset($routeArray[4]) ? 'action' . ucfirst($routeArray[4]) : 'actionIndex',
+            'actionName' => isset($routeArray[4])
+                ? 'action' . StringHelper::kebabCaseToCamelCase($routeArray[4])
+                : 'actionIndex',
         ];
 
         if ($params['controllerType'] === ControllerTypeEnum::view->name && isset($routeArray[3])) {
@@ -182,7 +184,7 @@ class WebApp extends App
         }
     }
 
-    public function objectToArray(Object $collection): array
+    protected function objectToArray(Object $collection): array
     {
         $array = [];
         foreach ($collection as $key => $element) {
@@ -200,7 +202,7 @@ class WebApp extends App
         return $array;
     }
 
-    private function collectionToArray(AbstractCollection $collection): array
+    protected function collectionToArray(AbstractCollection $collection): array
     {
         $result = [];
         $elements = $collection->getElements();
@@ -216,21 +218,21 @@ class WebApp extends App
     }
 
     #[NoReturn]
-    private function throwNotFoundError(): void
+    protected function throwNotFoundError(): void
     {
         header('HTTP/1.0 404 Not Found', true, 404);
         die();
     }
 
     #[NoReturn]
-    private function throwUnauthorizedError(): void
+    protected function throwUnauthorizedError(): void
     {
         header('HTTP/1.0 403 Unauthorized', true, 403);
         die();
     }
 
     #[NoReturn]
-    private function throwNotAllowedError(): void
+    protected function throwNotAllowedError(): void
     {
         header('HTTP/1.0 401 Not Allowed', true, 401);
         die();

@@ -39,11 +39,13 @@ class LogFile extends AbstractFile implements ReadableFileInterface, WritableFil
     /**
      * @param mixed $contents
      *
-     * @return void
+     * @return FileInterface
      */
-    public function setContents(mixed $contents)
+    public function setContents(mixed $contents): FileInterface
     {
         $this->contents = $contents;
+
+        return $this;
     }
 
     /**

@@ -24,7 +24,7 @@ class PostgresDb implements DbInterface
      * @param string|null $user
      * @param string|null $password
      * @param string|null $schema
-     * @param string $charset
+     * @param string|null $charset
      *
      * @throws DatabaseException
      */
@@ -36,7 +36,7 @@ class PostgresDb implements DbInterface
         ?string $user = null,
         ?string $password = null,
         ?string $schema = null,
-        string $charset = 'UTF8',
+        ?string $charset = 'UTF8',
     ) {
         $this->logger = $logger;
 

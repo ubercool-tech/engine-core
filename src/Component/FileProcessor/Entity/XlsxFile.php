@@ -2,6 +2,7 @@
 
 namespace Engine\Component\FileProcessor\Entity;
 
+use Engine\Component\FileProcessor\Interface\File\FileInterface;
 use Engine\Component\FileProcessor\Interface\File\ReadableFileInterface;
 use Engine\Component\FileProcessor\Interface\File\WritableFileInterface;
 
@@ -37,10 +38,24 @@ class XlsxFile extends AbstractFile implements ReadableFileInterface, WritableFi
     /**
      * @param mixed $contents
      *
-     * @return void
+     * @return FileInterface
      */
-    public function setContents(mixed $contents)
+    public function setContents(mixed $contents): FileInterface
     {
         $this->contents = $contents;
+
+        return $this;
+    }
+
+    /**
+     * @param bool $isSaved
+     *
+     * @return FileInterface
+     */
+    public function setIsSaved(bool $isSaved): FileInterface
+    {
+        $this->isSaved = $isSaved;
+
+        return $this;
     }
 }
