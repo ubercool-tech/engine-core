@@ -4,6 +4,7 @@ namespace Engine\Component\Helper;
 
 use DateTimeInterface;
 use ReflectionObject;
+use ReflectionException;
 
 class ObjectHelper
 {
@@ -31,37 +32,59 @@ class ObjectHelper
     }
 
     /**
-     * @param $object
+     * @param mixed $object
      *
      * @return array
      */
-    public static function getAsArray($object): array
+    public static function getAsArray(mixed $object): array
     {
-        $objectReflection = new ReflectionObject($object);
-        $objectProperties = $objectReflection->getProperties();
-        $array = [];
-        foreach ($objectProperties as $objectProperty) {
-            $propertyName = $objectProperty->getName();
-            $array[$propertyName] = $object->{$propertyName};
+        if (is_array($object)) {
+            return $object;
         }
 
-        return $array;
-    }
-
-    /**
-     * @param $object
-     *
-     * @return array
-     */
-    public static function convertValueDatesToString($object): array
-    {
+        if (!is_object($object)) {
+            return [];
+        }
         $result = [];
-        foreach ($object as $key => $value) {
-            if ($value instanceof DateTimeInterface) {
-                $result[$key] = $value->format('Y-m-d H:i:s');
+
+        $reflection = new ReflectionObject($object);
+
+        foreach ($reflection->getProperties() as $property) {
+            $name = $property->name;
+            $value = null;
+
+            if ($property->isPublic()) {
+                $value = $object->{$name};
+
             } else {
-                $result[$key] = $value;
+                try {
+                    $methodName = 'get' . ucfirst($name);
+                    $reflection->getMethod($methodName);
+                } catch (ReflectionException $exception) {
+                    continue;
+                }
+                $value = $object->$methodName();
             }
+
+            if ($value === null) {
+                continue;
+            }
+
+            if ($value instanceof DateTimeInterface) {
+                $value = $value->format('Y-m-d H:i:s');
+            }
+
+            $result[$name] = is_object($value)
+                ? self::getAsArray($value)
+                : (is_array($value)
+                    ? array_map(
+                        static fn($item) => is_object($item)
+                            ? self::getAsArray($item)
+                            : $item,
+                        $value
+                    )
+                    : $value
+                );
         }
 
         return $result;

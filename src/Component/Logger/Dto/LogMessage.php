@@ -22,7 +22,7 @@ class LogMessage
         public ?LogLevelEnum $messageLevel = LogLevelEnum::INFO,
         public ?Throwable $throwable = null,
         readonly public ?DateTimeImmutable $date = new DateTimeImmutable(),
-        mixed $extraData = null,
+        public ?array $extraData = null,
     ) {}
 
     public function __toString(): string
@@ -32,6 +32,7 @@ class LogMessage
             . ($this->throwable ? (':' .  ($this->throwable?->getLine() ?? '??')) : '') . "\r\n"
             . $this->message . "\r\n"
             . ($this->throwable ? $this->throwable->getTraceAsString() . "\r\n" : '')
+            . ($this->extraData ? json_encode($this->extraData, JSON_UNESCAPED_UNICODE) . "\r\n" : '')
             . "---\r\n";
     }
 }

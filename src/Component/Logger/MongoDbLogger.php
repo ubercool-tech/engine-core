@@ -13,7 +13,8 @@ class MongoDbLogger implements LoggerInterface
 {
     public function __construct(
         public string $logLevel,
-        public MongoDbInstance $mongoDb
+        public MongoDbInstance $mongoDb,
+        public ?string $collectionName = 'appLog'
     ) {}
 
     /**
@@ -31,10 +32,8 @@ class MongoDbLogger implements LoggerInterface
         $this
             ->mongoDb
             ->insert(
-                'appLog',
-                ObjectHelper::convertValueDatesToString(
-                    ObjectHelper::getAsArray($message)
-                ),
+                sourceName: $this->collectionName,
+                values: ObjectHelper::getAsArray($message)
             );
     }
 }

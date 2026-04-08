@@ -12,13 +12,12 @@ readonly class SoapApiClientRequest implements SoapApiClientRequestInterface
     public function __construct(
         public string $url,
         public string $operation,
-        public array $params = [],
+        public array|object $params = [],
         public RequestMethodEnum $requestMethod = RequestMethodEnum::POST,
         public ContentTypeEnum $contentType = ContentTypeEnum::xml,
-        public ?NameValueDtoCollection $headers = null,
-        public ?int $timeoutSeconds = null,
-        public ?NameValueDtoCollection $soapOptions = null,
-        public ?NameValueDtoCollection $wsdlOptions = null,
-        public ?NameValueDtoCollection $inputHeaders = null,
+        public NameValueDtoCollection $headers = new NameValueDtoCollection(),
+        public NameValueDtoCollection $soapOptions = new NameValueDtoCollection(),
+        public NameValueDtoCollection $inputHeaders = new NameValueDtoCollection(),
+        public ?int $timeoutSeconds = 60,
     ) {}
 }

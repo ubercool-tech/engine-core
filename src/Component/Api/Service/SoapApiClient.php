@@ -25,7 +25,7 @@ class SoapApiClient implements SoapApiClientInterface
 
     public function __construct(
         private readonly LoggerInterface $logger,
-        private readonly ?NameValueDtoCollection $defaultOptions = new NameValueDtoCollection(),
+        private readonly NameValueDtoCollection $defaultOptions = new NameValueDtoCollection(),
     ) {}
 
     /**
@@ -44,11 +44,12 @@ class SoapApiClient implements SoapApiClientInterface
                 $request->operation,
                 [$request->params],
                 !$request->soapOptions->isEmpty()
-                    ? array_map(
-                        static fn(NameValueDto $option) => [$option->name => $option->value],
-                    $request->soapOptions->getElements()
+                    ? array_reduce(
+                        $request->soapOptions->getElements(),
+                        static fn($carry, NameValueDto $item) => $carry + [$item->name => $item->value],
+                        []
                     )
-                    : [],
+                    : null,
                 !$request->inputHeaders->isEmpty()
                     ? array_map(
                         static fn(NameValueDto $option) => [$option->name => $option->value],
@@ -62,12 +63,14 @@ class SoapApiClient implements SoapApiClientInterface
 
             return new SoapApiClientResponse(
                 httpCode: ResponseCodeEnum::OK,
+                rawRequest: (string) $client->__getLastRequest(),
                 rawResponse: (string) $client->__getLastResponse(),
                 contentType: ContentTypeEnum::xml,
                 duration: new DateTimeImmutable('@0')->modify("+{$duration} milliseconds"),
-                headers: null,
                 parsedBody: $result,
-                outputHeaders: $outputHeaders ?? null,
+                outputHeaders: $outputHeaders
+                    ? NameValueDtoCollection::fromArray($outputHeaders)
+                    : new NameValueDtoCollection(),
             );
         } catch (Throwable $e) {
             $this->lastError = new LogMessage(
@@ -75,6 +78,10 @@ class SoapApiClient implements SoapApiClientInterface
                 class: self::class,
                 messageLevel: LogLevelEnum::ERROR,
                 throwable: $e,
+                extraData: [
+                    'soapRequest' => $client?->__getLastRequest(),
+                    'soapResponse' => $client?->__getLastResponse(),
+                ]
             );
 
             $this->logger->log($this->lastError);
@@ -108,10 +115,10 @@ class SoapApiClient implements SoapApiClientInterface
                     $this->defaultOptions->getElements()
                 )
                 : [],
-                $request->wsdlOptions && !$request->wsdlOptions->isEmpty()
+                $request->soapOptions && !$request->soapOptions->isEmpty()
                 ? array_map(
                     static fn(NameValueDto $valueDto) => [$valueDto->name => $valueDto->value],
-                    $request->wsdlOptions->getElements()
+                    $request->soapOptions->getElements()
                 )
                 : [],
                 [

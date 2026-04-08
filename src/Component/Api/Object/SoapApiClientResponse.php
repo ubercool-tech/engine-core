@@ -12,12 +12,13 @@ readonly class SoapApiClientResponse implements SoapApiClientResponseInterface
 {
     public function __construct(
         public ResponseCodeEnum $httpCode,
+        public string $rawRequest,
         public string $rawResponse,
         public ContentTypeEnum $contentType,
         public DateTimeImmutable $duration,
-        public ?NameValueDtoCollection $headers = null,
         public mixed $parsedBody = null,
-        public ?NameValueDtoCollection $outputHeaders = null,
+        public NameValueDtoCollection $headers = new NameValueDtoCollection(),
+        public NameValueDtoCollection $outputHeaders = new NameValueDtoCollection(),
     ) {}
 
     /**
