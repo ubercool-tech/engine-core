@@ -306,7 +306,7 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
      * @return self
      * @throws CollectionTypeException
      */
-    public function mergeWith(AbstractCollection ...$collections): self
+    public function mergeWith(AbstractCollection ...$collections): static
     {
         $newElements = $this->elements;
         foreach ($collections as $collection) {

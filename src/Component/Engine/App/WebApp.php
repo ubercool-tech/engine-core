@@ -3,6 +3,7 @@
 namespace Engine\Component\Engine\App;
 
 use Engine\App;
+use Engine\Component\Api\Enum\ContentTypeEnum;
 use Engine\Component\Api\Enum\RequestMethodEnum;
 use Engine\Component\Api\Enum\ResponseCodeEnum;
 use Engine\Component\Db\Exception\DataNotFoundException;
@@ -13,6 +14,7 @@ use Engine\Component\Engine\Dto\WebAppRequestDto;
 use Engine\Component\Engine\Dto\WebAppResponseDto;
 use Engine\Component\Engine\Enum\ControllerTypeEnum;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
+use Engine\Component\Engine\Exception\Common\EngineException;
 use Engine\Component\Engine\Exception\Http\NotAllowedHttpException;
 use Engine\Component\Engine\Exception\Http\NotFoundHttpException;
 use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
@@ -38,23 +40,37 @@ class WebApp extends App
      * @param AppRouteDto|null $route
      *
      * @throws CollectionIntegrityException
-     * @throws ReflectionException
+     * @throws ReflectionException|EngineException
      */
     public function __construct(
         protected AbstractConfig $config,
-        public string $appRootPath = '../',
-        ?AppRouteDto $route = null,
+        public string $appRootPath,
+        public ?AppRouteDto $route = null,
     ) {
         try {
             $route = $route ?? $this->getRoute();
 
+            $contentType = ContentTypeEnum::undefined;
+            $requestMethod = RequestMethodEnum::{$_SERVER['REQUEST_METHOD']};
+
+            if ($_SERVER['CONTENT_TYPE'] ?? false) {
+                foreach (ContentTypeEnum::cases() as $contentTypeEnum) {
+                    if (str_contains($_SERVER['CONTENT_TYPE'], $contentTypeEnum->value)) {
+                        $contentType = $contentTypeEnum;
+                    }
+                }
+            }
+
             $this->request = new WebAppRequestDto(
-                method: RequestMethodEnum::{$_SERVER['REQUEST_METHOD']},
+                method: $requestMethod,
+                contentType: $contentType,
                 post: array_filter($_POST),
                 get: $_GET,
                 cookie: $_COOKIE,
-                server: $_SERVER,
                 files: $_FILES,
+                decodedJson: $contentType === ContentTypeEnum::json && $requestMethod === RequestMethodEnum::POST
+                    ? json_decode(file_get_contents('php://input'), true)
+                    : null
             );
 
             if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -68,15 +84,14 @@ class WebApp extends App
                         'controllerExists' => class_exists($route->controllerClassName),
                         'moduleExists' => class_exists($route->moduleClassName),
                         'session' => $_SESSION,
-                        'appRootPath' => $appRootPath
                     ]
                 );
             }
 
             parent::__construct(
                 config: $config,
+                appRootPath: $this->appRootPath,
                 route: $route,
-                appRootPath: $appRootPath,
             );
 
             /**
@@ -94,7 +109,7 @@ class WebApp extends App
             $this->returnResponse($controller->{$route->actionName}(...$this->getParams()));
         } catch (NotAllowedHttpException) {
             $this->throwNotAllowedError();
-        } catch (NotFoundHttpException|DataNotFoundException|TypeError) {
+        } catch (NotFoundHttpException|DataNotFoundException) {
             $this->throwNotFoundError();
         } catch (UnauthorizedHttpException) {
             $this->throwUnauthorizedError();
@@ -114,13 +129,6 @@ class WebApp extends App
     protected function getRoute(): AppRouteDto
     {
         $routeWithGetParams = explode('?', $_SERVER['REQUEST_URI']);
-        if (isset($routeWithGetParams[1])) {
-            $_GET = [];
-            foreach (explode('&',$routeWithGetParams[1]) as $param) {
-                $parsedParam = explode('=', $param);
-                $_GET[$parsedParam[0]] = $parsedParam[1] ?? null;
-            }
-        }
         $routeArray = explode('/', $routeWithGetParams[0]);
         $controllerTypeName = ucfirst($routeArray[1]);
         try {

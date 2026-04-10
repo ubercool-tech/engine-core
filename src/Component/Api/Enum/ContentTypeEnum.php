@@ -9,4 +9,5 @@ enum ContentTypeEnum: string
     case xml = 'application/xml';
     case text = 'text/plain';
     case html = 'text/html';
+    case undefined = 'undefined';
 }

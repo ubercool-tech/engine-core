@@ -3,7 +3,6 @@
 namespace Engine;
 
 use AllowDynamicProperties;
-use Dotenv\Dotenv;
 use Engine\Component\Db\Interface\DbInterface;
 use Engine\Component\Engine\Abstract\AbstractConfig;
 use Engine\Component\Engine\Dto\AppRouteDto;
@@ -12,6 +11,7 @@ use Engine\Component\Engine\Dto\ConfigurableDtoCollection;
 use Engine\Component\Engine\Dto\ConfigurableParamDto;
 use Engine\Component\Engine\Dto\ConfigurableParamDtoCollection;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
+use Engine\Component\Engine\Exception\Collection\CollectionTypeException;
 use Engine\Component\Engine\Exception\Common\EngineException;
 use Engine\Component\Engine\Interface\AuthenticationServiceInterface;
 use Engine\Component\Engine\Interface\ModuleInterface;
@@ -41,16 +41,10 @@ abstract class App
      */
     public function __construct(
         protected AbstractConfig $config,
-        public AppRouteDto $route,
-        protected string $appRootPath,
+        public string $appRootPath,
+        public ?AppRouteDto $route = null,
     )
     {
-        $dotenv = Dotenv::createImmutable($appRootPath);
-        $dotenv->load();
-        foreach ($_ENV as $name => $value) {
-            putenv($name . '=' . $value);
-        }
-
         $this->mergedAppConfig = $config->getConfig();
 
         /**
@@ -242,7 +236,6 @@ abstract class App
                         );
                     continue;
                 }
-
                 // 5
                 if (class_exists($class) || interface_exists($class)) {
                     $temporaryInstantiatedArguments[$constructorParameter->name] = $this
@@ -260,6 +253,11 @@ abstract class App
         $finalArgumentArray = [];
 
         foreach ($orderedArgumentsNames as $orderedArgumentName) {
+            if (!isset($temporaryInstantiatedArguments[$orderedArgumentName])) {
+                throw new EngineException(
+                    'DI error. Failed to resolve ' . $class . '::' . $orderedArgumentName
+                );
+            }
             $finalArgumentArray[] = $temporaryInstantiatedArguments[$orderedArgumentName];
         }
         foreach ($variadicArgumentsNames as $variadicArgumentName) {
@@ -306,6 +304,7 @@ abstract class App
      *
      * @throws CollectionIntegrityException
      * @throws ReflectionException
+     * @throws CollectionTypeException
      */
     private function loadModuleConfigByClass(string $class): void
     {
