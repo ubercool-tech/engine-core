@@ -25,9 +25,7 @@ final class FileProcessorService
     ) {
         foreach ($fileProcessor as $fileProcessorItem) {
             foreach ($fileProcessorItem->getSupportedFileClassCollection() as $fileClassCollection) {
-                foreach ($fileClassCollection as $fileClassName) {
-                    $this->fileProcessorMapping[$fileClassName] = $fileProcessorItem;
-                }
+                $this->fileProcessorMapping[$fileClassCollection] = $fileProcessorItem;
             }
         }
     }

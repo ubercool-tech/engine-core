@@ -15,6 +15,6 @@ class StringCollection extends AbstractCollection
     public function __construct(
         string ...$elements
     ) {
-        parent::__construct($elements);
+        parent::__construct(...$elements);
     }
 }
