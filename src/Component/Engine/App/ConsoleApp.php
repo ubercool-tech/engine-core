@@ -8,6 +8,7 @@ use Engine\Component\Engine\Dto\AppRouteDto;
 use Engine\Component\Engine\Enum\ControllerTypeEnum;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
 use Engine\Component\Engine\Exception\Common\EngineException;
+use Engine\Component\Helper\StringHelper;
 use InvalidArgumentException;
 use ReflectionException;
 
@@ -89,7 +90,9 @@ class ConsoleApp extends App
             'controllerType' => ControllerTypeEnum::console
         ];
 
-        $params['actionName'] = 'action' . ucfirst($routeArray[2] ?? 'Index');
+        $params['actionName'] = isset($routeArray[2])
+            ? 'action' . StringHelper::kebabCaseToCamelCase($routeArray[2])
+            : 'actionIndex';
 
         return new AppRouteDto(...$params);
     }

@@ -23,7 +23,6 @@ use Engine\Component\Helper\StringHelper;
 use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
 use Throwable;
-use TypeError;
 
 class WebApp extends App
 {
@@ -60,7 +59,6 @@ class WebApp extends App
                     }
                 }
             }
-
             $this->request = new WebAppRequestDto(
                 method: $requestMethod,
                 contentType: $contentType,
@@ -116,7 +114,11 @@ class WebApp extends App
         }
     }
 
-    protected function getParams() {
+    /**
+     * @return array
+     */
+    protected function getParams(): array
+    {
         $params = explode('/', $_SERVER['REQUEST_URI']);
         unset($params[0], $params[1], $params[2], $params[3], $params[4]);
 
@@ -193,6 +195,11 @@ class WebApp extends App
         }
     }
 
+    /**
+     * @param Object $collection
+     *
+     * @return array
+     */
     protected function objectToArray(Object $collection): array
     {
         $array = [];
@@ -211,6 +218,11 @@ class WebApp extends App
         return $array;
     }
 
+    /**
+     * @param AbstractCollection $collection
+     *
+     * @return array
+     */
     protected function collectionToArray(AbstractCollection $collection): array
     {
         $result = [];

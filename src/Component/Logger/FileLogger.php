@@ -2,6 +2,7 @@
 
 namespace Engine\Component\Logger;
 
+use Engine\Component\Engine\Exception\Common\EngineException;
 use Engine\Component\FileProcessor\Entity\LogFile;
 use Engine\Component\FileProcessor\Exception\FileProcessorNotFoundException;
 use Engine\Component\FileProcessor\Service\FileProcessorService;
@@ -51,11 +52,18 @@ class FileLogger implements LoggerInterface
 
     /**
      * @return void
+     *
+     * @throws EngineException
      */
     private function ensureDir(): void
     {
+        if ($this->logPath === '') {
+            throw new EngineException('Путь для директории логов не может быто пустым');
+        }
         if (!is_dir($this->logPath)) {
-            mkdir($this->logPath, 0750, true);
+            if (!mkdir($this->logPath, 0750, true)) {
+                throw new EngineException('Не удалось создать директорию для логирования: ' . $this->logPath);
+            }
         }
     }
 }
