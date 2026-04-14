@@ -334,12 +334,23 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
             return [];
         }
 
+        $getterMethodName = null;
+        if (
+            method_exists($this->elements[0], 'get' . ucfirst($columnName))
+            && is_callable([$this->elements[0], 'get' . ucfirst($columnName)])
+        ) {
+            $getterMethodName = 'get' . ucfirst($columnName);
+        }
         $result = [];
         foreach ($this->elements as $element) {
             /**
              * Проверка на уникальность
              */
-            $result[$element->{$columnName}] = true;
+            if ($getterMethodName) {
+                $result[$element->$getterMethodName()] = true;
+            } else {
+                $result[$element->{$columnName}] = true;
+            }
         }
 
         return array_keys($result);
