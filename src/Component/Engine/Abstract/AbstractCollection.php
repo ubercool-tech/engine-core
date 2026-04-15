@@ -9,13 +9,18 @@ use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
 use Engine\Component\Engine\Exception\Collection\CollectionTypeException;
 use Iterator;
 
+/**
+ * @template T
+ */
 abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
 {
     private int $i = 0;
+
+    /** @var T[] */
     protected array $elements = [];
 
     /**
-     * @param mixed ...$elements
+     * @param T ...$elements
      *
      * @throws CollectionIntegrityException
      */
@@ -59,7 +64,7 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
     }
 
     /**
-     * @return mixed
+     * @return T|null
      */
     public function first(): mixed
     {
@@ -67,7 +72,7 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
     }
 
     /**
-     * @return mixed
+     * @return T|null
      */
     public function last(): mixed
     {
@@ -87,7 +92,7 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
     /**
      * @param $offset
      *
-     * @return mixed
+     * @return T|null
      */
     public function offsetGet($offset): mixed {
         return $this->elements[$offset] ?? null;
@@ -110,7 +115,7 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
     public function offsetUnset($offset): void {}
 
     /**
-     * @return mixed
+     * @return T|null
      */
     public function current(): mixed
     {
@@ -126,9 +131,9 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
     }
 
     /**
-     * @return mixed
+     * @return int
      */
-    public function key(): mixed
+    public function key(): int
     {
         return $this->i;
     }
@@ -162,7 +167,7 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
      * @param string $key
      * @param mixed $value
      *
-     * @return mixed
+     * @return T|null
      */
     public function getElementBy(string $key, mixed $value): mixed
     {
@@ -194,7 +199,7 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
      * @param string $key
      * @param mixed $value
      *
-     * @return mixed
+     * @return T|null
      */
     public function getElementKeyBy(string $key, mixed $value): mixed
     {
@@ -225,7 +230,7 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
      *
      * @param array $filter
      *
-     * @return AbstractCollection
+     * @return static
      */
     public function filter(array $filter): static
     {
@@ -356,4 +361,3 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
         return array_keys($result);
     }
 }
-

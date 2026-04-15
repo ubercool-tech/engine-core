@@ -5,6 +5,7 @@ namespace Engine\Component\Engine\Object;
 use Engine\Component\Engine\Abstract\AbstractCollection;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
 
+/** @extends AbstractCollection<int> */
 class IntCollection extends AbstractCollection
 {
     /**

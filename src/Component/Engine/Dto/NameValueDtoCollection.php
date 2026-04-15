@@ -5,8 +5,14 @@ namespace Engine\Component\Engine\Dto;
 use Engine\Component\Engine\Abstract\AbstractCollection;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
 
+/** @extends AbstractCollection<NameValueDto> */
 class NameValueDtoCollection extends AbstractCollection
 {
+    /**
+     * @param NameValueDto ...$elements
+     *
+     * @throws CollectionIntegrityException
+     */
     public function __construct(
         NameValueDto ...$elements
     ) {
