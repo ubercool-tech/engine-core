@@ -3,6 +3,7 @@
 namespace Engine\Component\Helper;
 
 use DateTimeInterface;
+use Engine\Component\Engine\Abstract\AbstractCollection;
 use ReflectionObject;
 use ReflectionException;
 
@@ -72,6 +73,12 @@ class ObjectHelper
 
             if ($value instanceof DateTimeInterface) {
                 $value = $value->format('Y-m-d H:i:s');
+            }
+
+            if ($object instanceof AbstractCollection) {
+                return !$object->isEmpty()
+                    ? array_map(static fn($item) => self::getAsArray($item), $object->getElements())
+                    : [];
             }
 
             $result[$name] = is_object($value)

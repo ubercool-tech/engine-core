@@ -182,10 +182,20 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
                 continue;
             }
 
+            $getterMethodName = null;
             if (
-                isset($element->{$key})
-                && ($element->{$key} === $value)
+                !$this->isEmpty()
+                && method_exists($element, 'get' . ucfirst($key))
+                && is_callable([$element, 'get' . ucfirst($key)])
             ) {
+                $getterMethodName = 'get' . ucfirst($key);
+            }
+
+            $resolvedValue = $getterMethodName
+                ? $element->$getterMethodName()
+                : ($element->{$key} ?? null);
+
+            if ($resolvedValue === $value) {
                 return $element;
             }
         }
@@ -235,7 +245,17 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
     public function filter(array $filter): static
     {
         $collectionElements = $this->elements;
-        foreach ($filter as $filterKey  => $filterValue) {
+        foreach ($filter as $filterKey => $filterValue) {
+
+            $getterMethodName = null;
+            if (
+                !$this->isEmpty()
+                && method_exists($collectionElements[0], 'get' . ucfirst($filterKey))
+                && is_callable([$collectionElements[0], 'get' . ucfirst($filterKey)])
+            ) {
+                $getterMethodName = 'get' . ucfirst($filterKey);
+            }
+
             $tempCollectionElements = [];
             foreach ($collectionElements as $element) {
                 if ($filterValue instanceof DateTimeInterface) {
@@ -249,13 +269,19 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
                 }
 
                 if (
-                    isset($element->{$filterKey})
-                    && (
-                        (is_array($filterValue) && (in_array($element->{$filterKey}, $filterValue)))
-                        || !is_array($filterValue) && (($element->{$filterKey} === $filterValue))
-                    )
+                    isset($element->{$filterKey}) || $getterMethodName
                 ) {
-                    $tempCollectionElements[] = $element;
+                    $value = $element->{$filterKey};
+
+                    if ($getterMethodName) {
+                        $value = $element->$getterMethodName();
+                    }
+
+                    if (
+                        (is_array($filterValue) && (in_array($value, $filterValue)))
+                        || !is_array($filterValue) && (($value === $filterValue))
+                    )
+                        $tempCollectionElements[] = $element;
                 }
             }
             $collectionElements = $tempCollectionElements;
