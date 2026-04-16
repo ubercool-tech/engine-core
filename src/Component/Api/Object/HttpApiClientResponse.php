@@ -14,7 +14,7 @@ readonly class HttpApiClientResponse implements HttpApiClientResponseInterface
         public int $httpCode,
         public string $rawResponse,
         public ContentTypeEnum $contentType,
-        public DateTimeImmutable $duration,
+        public float $duration,
         public ?NameValueDtoCollection $headers = null,
     ) {}
 

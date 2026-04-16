@@ -36,7 +36,7 @@ class HttpApiClient implements HttpApiClientInterface
     {
         $content = match($request->contentType) {
             ContentTypeEnum::form => http_build_query($request->body),
-            ContentTypeEnum::json => json_encode($request->body),
+            ContentTypeEnum::json => !empty($request->body) ? json_encode($request->body) : '',
             default => '',
         };
 
@@ -45,40 +45,39 @@ class HttpApiClient implements HttpApiClientInterface
                 'ignore_errors' => true,
                 'timeout'=> $request->timeoutSeconds ?? $this->requestTimeout,
                 'method' => $request->requestMethod->name,
-                'header' => "Content-type: " . $request->contentType->value . "\r\n".
-                    "Content-Length: " . strlen($content) . "\r\n"
-                     . (
+                'header' => "Content-Type: " . $request->contentType->value . ";charset=UTF-8\r\n"
+                    . "Content-Length: " . strlen($content) . "\r\n"
+                    . (
                     $request->headers
-                            ? implode(
-                                array_map(
-                                    static fn (NameValueDto $item) => ucfirst($item->name) . ': ' . $item->value . "\r\n",
-                                    $request->headers->getElements()
-                                )
+                        ? implode(
+                            array_map(
+                                static fn (NameValueDto $item) => ucfirst($item->name) . ': ' . $item->value . "\r\n",
+                                $request->headers->getElements()
                             )
+                        )
                         : ''
                     ),
                 'content' => $content,
             ]
         ];
         $context = stream_context_create($opts);
-        $timeStart = microtime();
+        $timeStart = microtime(true);
         if ($response = @file_get_contents($request->url, false, $context)) {
-            @preg_match('/\s(\d{3})\s/', $http_response_header[0], $matches);
+
+            $headers = http_get_last_response_headers();
+
             return new HttpApiClientResponse(
-                httpCode: $matches[1] ?? null,
+                httpCode: $this->parseResponseCode($headers),
                 rawResponse: $response,
-                contentType: ContentTypeEnum::from(
-                    str_replace('Content-Type: ', '', (http_get_last_response_headers())[8])
-                    // cookie SEARCH!
-                ),
-                duration: new DateTimeImmutable()->setTimestamp((microtime() - $timeStart) * 1000),
-                headers: new NameValueDtoCollection( // cookie SEARCH!
+                contentType: ContentTypeEnum::tryFrom($this->parseContentType($headers)) ?? ContentTypeEnum::undefined,
+                duration: (microtime(true) - $timeStart),
+                headers: new NameValueDtoCollection(
                     ...array_map(
                         static fn ($item) => new NameValueDto(
                             name: explode(': ', $item)[0],
-                            value: explode(': ', $item)[1]
+                            value: explode(': ', $item)[1] ?? ''
                         ),
-                        http_get_last_response_headers(),
+                        $headers,
                     )
                 ),
             );
@@ -110,5 +109,33 @@ class HttpApiClient implements HttpApiClientInterface
     public function getLastError(): ?LogMessage
     {
         return $this->lastError;
+    }
+
+    /**
+     * @param array $headers
+     *
+     * @return int
+     */
+    private function parseResponseCode(array $headers): int
+    {
+        foreach ($headers as $header) {
+            if (preg_match('#HTTP/\d(?:\.\d)?\s+(\d{3})#', $header, $m)) {
+                return (int) $m[1];
+            }
+        }
+    }
+
+    /**
+     * @param array $headers
+     *
+     * @return string
+     */
+    private function parseContentType(array $headers): string
+    {
+        foreach ($headers as $header) {
+            if (stripos($header, 'Content-Type:') === 0) {
+                return explode(';', trim(substr($header, 13)))[0];
+            }
+        }
     }
 }
