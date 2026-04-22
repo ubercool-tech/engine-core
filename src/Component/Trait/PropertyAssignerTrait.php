@@ -5,7 +5,7 @@ namespace Engine\Component\Trait;
 use BadMethodCallException;
 
 /**
- * Для fluent setter-ов в объектах
+ * Fluent setters
  */
 trait PropertyAssignerTrait
 {
@@ -18,7 +18,7 @@ trait PropertyAssignerTrait
     public function assignAndReturn(string $propertyName, mixed $propertyValue): static
     {
         if (!property_exists($this, $propertyName)) {
-            throw new BadMethodCallException('Свойство ' .__CLASS__ . '::' . $propertyName . ' не существует');
+            throw new BadMethodCallException('Property ' .__CLASS__ . '::' . $propertyName . ' is not exists');
         }
         $this->$propertyName = $propertyValue;
 

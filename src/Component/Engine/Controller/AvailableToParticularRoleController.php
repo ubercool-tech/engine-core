@@ -4,16 +4,19 @@ namespace Engine\Component\Engine\Controller;
 
 use Engine\Component\Engine\Dto\AppRouteDto;
 use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
-use Engine\Component\Engine\Interface\AuthenticationServiceInterface;
-use Engine\Component\Engine\Object\UserRoleInterfaceCollection;
+use Engine\Component\Engine\Object\Auth\EngineUserRoleInterfaceCollection;
+use Engine\Component\Engine\Service\Interface\EngineAuthenticationServiceInterface;
 
-abstract class OpenToParticularRoleController
+abstract class AvailableToParticularRoleController
 {
     /**
+     * @param EngineAuthenticationServiceInterface $authenticationService
+     * @param AppRouteDto $requestedRoute
+     *
      * @throws UnauthorizedHttpException
      */
     public function __construct(
-        AuthenticationServiceInterface $authenticationService,
+        EngineAuthenticationServiceInterface $authenticationService,
         AppRouteDto $requestedRoute,
     )
     {
@@ -29,7 +32,7 @@ abstract class OpenToParticularRoleController
     }
 
     /**
-     * @return UserRoleInterfaceCollection
+     * @return EngineUserRoleInterfaceCollection
      */
-    public abstract  function getAllowedRoles(): UserRoleInterfaceCollection;
+    public abstract function getAllowedRoles(): EngineUserRoleInterfaceCollection;
 }

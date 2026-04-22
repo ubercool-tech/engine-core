@@ -18,7 +18,6 @@ use Engine\Component\Engine\Exception\Common\EngineException;
 use Engine\Component\Engine\Exception\Http\NotAllowedHttpException;
 use Engine\Component\Engine\Exception\Http\NotFoundHttpException;
 use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
-use Engine\Component\Engine\Object\Interface\UserInterface;
 use Engine\Component\Helper\StringHelper;
 use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
@@ -27,11 +26,6 @@ use Throwable;
 class WebApp extends App
 {
     public WebAppRequestDto $request;
-    public ?UserInterface $user {
-        get {
-            return $_SESSION['Auth'];
-        }
-    }
 
     /**
      * @param AbstractConfig $config
@@ -74,6 +68,7 @@ class WebApp extends App
             if (session_status() !== PHP_SESSION_ACTIVE) {
                 session_start();
             }
+
             if (isset($_GET['dbg'])) {
                 $this->d(
                     [
@@ -82,6 +77,7 @@ class WebApp extends App
                         'controllerExists' => class_exists($route->controllerClassName),
                         'moduleExists' => class_exists($route->moduleClassName),
                         'session' => $_SESSION,
+                        'server' => $_SERVER,
                     ]
                 );
             }

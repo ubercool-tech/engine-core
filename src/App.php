@@ -13,8 +13,8 @@ use Engine\Component\Engine\Dto\ConfigurableParamDtoCollection;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
 use Engine\Component\Engine\Exception\Collection\CollectionTypeException;
 use Engine\Component\Engine\Exception\Common\EngineException;
-use Engine\Component\Engine\Interface\AuthenticationServiceInterface;
-use Engine\Component\Engine\Interface\ModuleInterface;
+use Engine\Component\Engine\Object\EngineConfig\Interface\ModuleInterface;
+use Engine\Component\Engine\Service\Interface\EngineAuthenticationServiceInterface;
 use Engine\Component\Logger\Interface\LoggerInterface;
 use Engine\Component\Trait\DebugTrait;
 use ReflectionClass;
@@ -28,7 +28,7 @@ abstract class App
     public static self $instance;
     public DbInterface $db;
     public LoggerInterface $logger;
-    public AuthenticationServiceInterface $auth;
+    public EngineAuthenticationServiceInterface $auth;
     private array $container = [];
     private ?string $currentLoadingModuleName = null;
 
