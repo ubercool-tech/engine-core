@@ -14,6 +14,7 @@ use Engine\Component\Engine\Dto\WebAppRequestDto;
 use Engine\Component\Engine\Dto\WebAppResponseDto;
 use Engine\Component\Engine\Enum\ControllerTypeEnum;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
+use Engine\Component\Engine\Exception\Collection\CollectionTypeException;
 use Engine\Component\Engine\Exception\Common\EngineException;
 use Engine\Component\Engine\Exception\Http\NotAllowedHttpException;
 use Engine\Component\Engine\Exception\Http\NotFoundHttpException;
@@ -21,6 +22,8 @@ use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
 use Engine\Component\Helper\StringHelper;
 use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
+use ReflectionMethod;
+use ReflectionNamedType;
 use Throwable;
 
 class WebApp extends App
@@ -33,7 +36,7 @@ class WebApp extends App
      * @param AppRouteDto|null $route
      *
      * @throws CollectionIntegrityException
-     * @throws ReflectionException|EngineException
+     * @throws ReflectionException|EngineException|CollectionTypeException
      */
     public function __construct(
         protected AbstractConfig $config,
@@ -53,6 +56,7 @@ class WebApp extends App
                     }
                 }
             }
+
             $this->request = new WebAppRequestDto(
                 method: $requestMethod,
                 contentType: $contentType,
@@ -77,7 +81,6 @@ class WebApp extends App
                         'controllerExists' => class_exists($route->controllerClassName),
                         'moduleExists' => class_exists($route->moduleClassName),
                         'session' => $_SESSION,
-                        'server' => $_SERVER,
                     ]
                 );
             }
@@ -87,6 +90,7 @@ class WebApp extends App
                 appRootPath: $this->appRootPath,
                 route: $route,
             );
+
 
             /**
              * Запуск обработчика
@@ -100,7 +104,12 @@ class WebApp extends App
                 throw new NotFoundHttpException();
             }
 
-            $this->returnResponse($controller->{$route->actionName}(...$this->getParams()));
+            $this->setComponent($this->request);
+            $this->returnResponse(
+                $controller->{$route->actionName}(
+                    ...$this->getParams($controller, $this->route)
+                )
+            );
         } catch (NotAllowedHttpException) {
             $this->throwNotAllowedError();
         } catch (NotFoundHttpException|DataNotFoundException) {
@@ -111,14 +120,55 @@ class WebApp extends App
     }
 
     /**
+     * @param Object $controllerObject
+     * @param AppRouteDto $route
+     *
      * @return array
+     *
+     * @throws CollectionIntegrityException
+     * @throws CollectionTypeException
+     * @throws EngineException
+     * @throws ReflectionException
      */
-    protected function getParams(): array
+    protected function getParams(Object $controllerObject, AppRouteDto $route): array
     {
-        $params = explode('/', $_SERVER['REQUEST_URI']);
-        unset($params[0], $params[1], $params[2], $params[3], $params[4]);
+        $uriParams = explode('/', $_SERVER['REQUEST_URI']);
+        /**
+         * Delete system params in URI
+         */
+        unset($uriParams[0], $uriParams[1], $uriParams[2], $uriParams[3], $uriParams[4]);
 
-        return array_values($params);
+        $variadicArguments = array_values($uriParams);
+        $actionArguments = [];
+
+        $reflectionMethod = new ReflectionMethod($controllerObject, $route->actionName);
+
+        foreach ($reflectionMethod->getParameters() as $parameter) {
+            $type = $parameter->getType();
+
+            if (
+                $type instanceof ReflectionNamedType
+                && !$type->isBuiltin()
+            ) {
+                $actionArguments[] = self::createObject($type->getName());
+                continue;
+            }
+
+            if ($parameter->isVariadic()) {
+                $actionArguments = [
+                    ...$actionArguments,
+                    ...$variadicArguments,
+                ];
+
+                break;
+            }
+
+            if ($variadicArguments !== []) {
+                $actionArguments[] = array_shift($variadicArguments);
+            }
+        }
+
+        return $actionArguments;
     }
 
     /**

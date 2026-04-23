@@ -37,7 +37,7 @@ abstract class App
     /**
      * @throws ReflectionException
      * @throws CollectionIntegrityException
-     * @throws EngineException
+     * @throws EngineException|CollectionTypeException
      */
     public function __construct(
         protected AbstractConfig $config,
@@ -89,6 +89,7 @@ abstract class App
      * @throws ReflectionException
      * @throws CollectionIntegrityException
      * @throws EngineException
+     * @throws CollectionTypeException
      */
     public static function createObject(
         string $class,
@@ -124,7 +125,7 @@ abstract class App
      * @return Object
      *
      * @throws ReflectionException
-     * @throws CollectionIntegrityException|EngineException
+     * @throws CollectionIntegrityException|EngineException|CollectionTypeException
      */
     private function instantiate(
         ?string $class = null,
@@ -153,7 +154,7 @@ abstract class App
                 if ($config->value instanceof ConfigurableDto) {
                     $temporaryInstantiatedArguments[$config->name] = $this->instantiate(
                         class: $config->value->class,
-                        objectConfig: $config->value ?? null,
+                        objectConfig: $config->value,
                     );
                 } elseif (is_array($config->value)) {
                     // Variadic arguments
@@ -175,14 +176,14 @@ abstract class App
         }
 
         /**
-         * Внедрение зависимостей из контейнера
+         * Prioritized DI
          */
         $constructor = new ReflectionClass($class)->getConstructor();
         if ($constructor) {
             foreach ($constructor->getParameters() as $constructorParameter) {
                 /**
-                 * Variadic Аргументы могут быть только переданы как прямой конфиг
-                 * Инстациатор добавляет эти аргументы всегда после всех остальных аргументов
+                 * Variadic arguments that passed as complete instantiated objects
+                 * are always passed in the end of method's argument list
                  */
                 if ($constructorParameter->isVariadic()) {
                     $variadicArgumentsNames[] = $constructorParameter->name;
@@ -193,13 +194,13 @@ abstract class App
 
 
                 /**
-                 * Приоритет инстанциации класса с DI:
-                 * 1 - Конфиг или значение переданные в настройках класса
-                 * 2 - Ранее загруженный в контейнер экземпляр класса
-                 * 3 - Инстанс по конфигу интерфейса класса в конфигурации контейнера
-                 * 4 - Инстанс по конфигу целевого класса в конфигурации контейнера
-                 * 5 - Попытка инстанциации класса (с учетом инстансов и конфиг в контейнере)
-                 * 6 - Дефолтное значение из класса (если тип аргумента - класс)
+                 * Class instantiation priority with DI:
+                 * 1 - Config or value passed in class settings
+                 * 2 - Previously loaded class instance from the container
+                 * 3 - Instance by class interface config from container configuration
+                 * 4 - Instance by target class config from container configuration
+                 * 5 - Attempt to instantiate the class (with instances and config from container)
+                 * 6 - Default value from the class (if argument type is a class)
                  */
 
                 // 1
@@ -255,7 +256,7 @@ abstract class App
         foreach ($orderedArgumentsNames as $orderedArgumentName) {
             if (!isset($temporaryInstantiatedArguments[$orderedArgumentName])) {
                 throw new EngineException(
-                    'DI error. Failed to resolve ' . $class . '::' . $orderedArgumentName
+                    'Engine DI error occurred. Failed to resolve ' . $class . '::' . $orderedArgumentName
                 );
             }
             $finalArgumentArray[] = $temporaryInstantiatedArguments[$orderedArgumentName];
@@ -281,23 +282,21 @@ abstract class App
     }
 
     /**
-     * @param ConfigurableDto $configurableDto
+     * Setting a component in container will overwrite an existing mapped class in container
+     *
+     * @param mixed $object
+     * @param string|null $interfaceName
      *
      * @return void
-     *
-     * @throws ReflectionException
-     * @throws CollectionIntegrityException
      */
-    public function setComponent(ConfigurableDto $configurableDto): void
+    public function setComponent(Object $object, ?string $interfaceName = null): void
     {
-        $this->instantiate(
-            class: $configurableDto->class,
-            objectConfig: $configurableDto,
-            fillContainer: true,
-        );
+        $this->container[$interfaceName ?? $object::class] = $object;
     }
 
     /**
+     * Preloading module instance of requested class
+     *
      * @param string $class
      *
      * @return void
@@ -325,7 +324,7 @@ abstract class App
                     && !isset($this->container[$fullClassName])
                 ) {
                     /**
-                     * Модуль хранит конфиг в статическом методе
+                     * Module config is stored in result of static method on purpose
                      *
                      * @var ConfigurableDto $instanceDependency
                      */
@@ -342,13 +341,5 @@ abstract class App
                 }
             }
         }
-    }
-
-    /**
-     * @return ConfigurableDtoCollection
-     */
-    public function getConfig(): ConfigurableDtoCollection
-    {
-        return $this->mergedAppConfig;
     }
 }
