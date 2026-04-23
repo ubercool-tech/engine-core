@@ -7,7 +7,6 @@ use Engine\Component\Api\Enum\ContentTypeEnum;
 use Engine\Component\Api\Enum\RequestMethodEnum;
 use Engine\Component\Api\Enum\ResponseCodeEnum;
 use Engine\Component\Db\Exception\DataNotFoundException;
-use Engine\Component\Engine\Abstract\AbstractCollection;
 use Engine\Component\Engine\Abstract\AbstractConfig;
 use Engine\Component\Engine\Dto\AppRouteDto;
 use Engine\Component\Engine\Dto\WebAppRequestDto;
@@ -19,6 +18,7 @@ use Engine\Component\Engine\Exception\Common\EngineException;
 use Engine\Component\Engine\Exception\Http\NotAllowedHttpException;
 use Engine\Component\Engine\Exception\Http\NotFoundHttpException;
 use Engine\Component\Engine\Exception\Http\UnauthorizedHttpException;
+use Engine\Component\Helper\ObjectHelper;
 use Engine\Component\Helper\StringHelper;
 use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
@@ -235,53 +235,10 @@ class WebApp extends App
         if (is_array($response) || is_object($response)) {
             header('Content-type: application/json');
             if (is_object($response)) {
-                $response = $this->objectToArray($response);
+                $response = ObjectHelper::getAsArray($response);
             }
             echo json_encode($response, JSON_UNESCAPED_UNICODE);
         }
-    }
-
-    /**
-     * @param Object $collection
-     *
-     * @return array
-     */
-    protected function objectToArray(Object $collection): array
-    {
-        $array = [];
-        foreach ($collection as $key => $element) {
-            if (gettype($element) === 'array') {
-                $array[$key] = $element;
-            } elseif ($element instanceof AbstractCollection) {
-                $array[$key] = $this->collectionToArray($element);
-            } elseif (is_object($element)) {
-                $array[$key] = (array) $element;
-            } else {
-                $array[$key] = $element;
-            }
-        }
-
-        return $array;
-    }
-
-    /**
-     * @param AbstractCollection $collection
-     *
-     * @return array
-     */
-    protected function collectionToArray(AbstractCollection $collection): array
-    {
-        $result = [];
-        $elements = $collection->getElements();
-        foreach ($elements as $key => $element) {
-            if ($element instanceof AbstractCollection) {
-                $result[$key] = $this->collectionToArray($element);
-            } else {
-                $result[$key] = $element;
-            }
-        }
-
-        return $result;
     }
 
     #[NoReturn]
