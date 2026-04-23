@@ -91,7 +91,6 @@ class WebApp extends App
                 route: $route,
             );
 
-
             /**
              * Запуск обработчика
              */
