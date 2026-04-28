@@ -3,6 +3,7 @@
 namespace Engine\Component\Logger\Dto;
 
 use DateTimeImmutable;
+use Engine\Component\Helper\ObjectHelper;
 use Engine\Component\Logger\Enum\LogLevelEnum;
 use Throwable;
 
@@ -31,8 +32,8 @@ class LogMessage
             . ' ' . ($this->class ?? '')
             . ($this->throwable ? (':' .  ($this->throwable?->getLine() ?? '??')) : '') . "\r\n"
             . $this->message . "\r\n"
-            . ($this->throwable ? $this->throwable->getTraceAsString() . "\r\n" : '')
-            . ($this->extraData ? json_encode($this->extraData, JSON_UNESCAPED_UNICODE) . "\r\n" : '')
+            . (!is_null($this->throwable) ? ($this->throwable->getTraceAsString() . "\r\n") : '')
+            . (!empty($this->extraData) ? (json_encode(ObjectHelper::getAsArray($this->extraData), JSON_UNESCAPED_UNICODE) . "\r\n") : '')
             . "---\r\n";
     }
 }

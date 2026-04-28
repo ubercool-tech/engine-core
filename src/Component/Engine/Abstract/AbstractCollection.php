@@ -7,6 +7,7 @@ use Countable;
 use DateTimeInterface;
 use Engine\Component\Engine\Exception\Collection\CollectionIntegrityException;
 use Engine\Component\Engine\Exception\Collection\CollectionTypeException;
+use InvalidArgumentException;
 use Iterator;
 
 /**
@@ -238,56 +239,52 @@ abstract class AbstractCollection implements ArrayAccess, Iterator, Countable
     /**
      * Фильтрация коллекции по значениям внутри элементов
      *
-     * @param array $filter
+     * @param array<string, mixed> $filter
      *
      * @return static
+     *
+     * @throws CollectionIntegrityException
      */
     public function filter(array $filter): static
     {
         $collectionElements = $this->elements;
+
         foreach ($filter as $filterKey => $filterValue) {
 
-            $getterMethodName = null;
-            if (
-                !$this->isEmpty()
-                && method_exists($collectionElements[0], 'get' . ucfirst($filterKey))
-                && is_callable([$collectionElements[0], 'get' . ucfirst($filterKey)])
-            ) {
-                $getterMethodName = 'get' . ucfirst($filterKey);
+            if (is_int($filterKey)) {
+                throw new InvalidArgumentException('Filter must be associative array');
             }
 
-            $tempCollectionElements = [];
-            foreach ($collectionElements as $element) {
-                if ($filterValue instanceof DateTimeInterface) {
-                    if (
-                        isset($element->{$filterKey})
-                        && ($element->{$filterKey}->getTimestamp() === $filterValue->getTimestamp())
-                    ) {
-                        $tempCollectionElements[] = $element;
-                    }
-                    continue;
-                }
+            $getter = 'get' . ucfirst($filterKey);
 
-                if (
-                    isset($element->{$filterKey}) || $getterMethodName
-                ) {
-                    $value = $element->{$filterKey};
+            $collectionElements = array_filter(
+                $collectionElements,
+                function ($element) use ($filterKey, $filterValue, $getter) {
+                    $value = null;
 
-                    if ($getterMethodName) {
-                        $value = $element->$getterMethodName();
+                    if (is_callable([$element, $getter])) {
+                        $value = $element->$getter();
+                    } elseif (isset($element->{$filterKey})) {
+                        $value = $element->{$filterKey};
+                    } else {
+                        return false;
                     }
 
-                    if (
-                        (is_array($filterValue) && (in_array($value, $filterValue)))
-                        || !is_array($filterValue) && (($value === $filterValue))
-                    )
-                        $tempCollectionElements[] = $element;
+                    if ($filterValue instanceof DateTimeInterface) {
+                        return $value instanceof DateTimeInterface
+                            && $value->getTimestamp() === $filterValue->getTimestamp();
+                    }
+
+                    if (is_array($filterValue)) {
+                        return in_array($value, $filterValue, true);
+                    }
+
+                    return $value === $filterValue;
                 }
-            }
-            $collectionElements = $tempCollectionElements;
+            );
         }
 
-        return new (get_class($this))(...$collectionElements);
+        return new static(...$collectionElements);
     }
 
     /**

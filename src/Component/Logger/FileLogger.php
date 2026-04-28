@@ -58,11 +58,11 @@ class FileLogger implements LoggerInterface
     private function ensureDir(): void
     {
         if ($this->logPath === '') {
-            throw new EngineException('Путь для директории логов не может быто пустым');
+            throw new EngineException('Empty log path directory');
         }
         if (!is_dir($this->logPath)) {
             if (!mkdir($this->logPath, 0750, true)) {
-                throw new EngineException('Не удалось создать директорию для логирования: ' . $this->logPath);
+                throw new EngineException('Could not create directory for logs: ' . $this->logPath);
             }
         }
     }

@@ -3,6 +3,7 @@
 namespace Engine\Component\Api\Service;
 
 use DateTimeImmutable;
+use Engine\Component\Api\Exception\ApiEngineException;
 use Engine\Component\Api\Interface\HttpApiClientInterface;
 use Engine\Component\Api\Object\HttpApiClientRequest;
 use Engine\Component\Api\Object\HttpApiClientResponse;
@@ -20,7 +21,7 @@ class HttpApiClient implements HttpApiClientInterface
 
     /**
      * @param LoggerInterface $logger
-     * @param int|null $requestTimeout Таймаут в секундах
+     * @param int|null $requestTimeout Timeout in seconts
      */
     public function __construct(
         private LoggerInterface $logger,
@@ -83,9 +84,9 @@ class HttpApiClient implements HttpApiClientInterface
             );
         } else {
             $error = new LogMessage(
-                message: 'Возникла ошибка при выполнении API запроса',
+                message: 'Internal error occurred while performing a request to resource',
                 class: get_class($this),
-                messageLevel: LogLevelEnum::INFO,
+                messageLevel: LogLevelEnum::ERROR,
                 date: new DateTimeImmutable(),
                 extraData: [
                     'request' => $request,
@@ -115,6 +116,8 @@ class HttpApiClient implements HttpApiClientInterface
      * @param array $headers
      *
      * @return int
+     *
+     * @throws ApiEngineException
      */
     private function parseResponseCode(array $headers): int
     {
@@ -123,6 +126,8 @@ class HttpApiClient implements HttpApiClientInterface
                 return (int) $m[1];
             }
         }
+
+        throw new ApiEngineException('Header Response code parsing error');
     }
 
     /**

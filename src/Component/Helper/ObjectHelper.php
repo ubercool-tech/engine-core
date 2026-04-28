@@ -56,7 +56,6 @@ class ObjectHelper
 
             if ($property->isPublic()) {
                 $value = $object->{$name};
-
             } else {
                 try {
                     $methodName = 'get' . ucfirst($name);
