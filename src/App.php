@@ -152,10 +152,19 @@ abstract class App
              */
             foreach ($objectConfig->config->getElements() as $config) {
                 if ($config->value instanceof ConfigurableDto) {
-                    $temporaryInstantiatedArguments[$config->name] = $this->instantiate(
-                        class: $config->value->class,
-                        objectConfig: $config->value,
-                    );
+                    // Exclude re-instancing particular instance of parameter with interface-type
+                    $temporaryInstantiatedArguments[$config->name] = (
+                        !$config->value->config
+                        && ($configured = $this->config->getConfig()->getElementBy('class', $config->value->class))
+                    )
+                        ?  $this->instantiate(
+                            class: $configured->class,
+                            objectConfig: $configured
+                        )
+                        : $this->instantiate(
+                            class: $config->value->class,
+                            objectConfig: $config->value,
+                        );
                 } elseif (is_array($config->value)) {
                     // Variadic arguments
                     $temporaryInstantiatedArguments[$config->name] = $config->value;
