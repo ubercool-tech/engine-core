@@ -14,7 +14,6 @@ use Engine\Core\Config\ConfigurableParam;
 use Engine\Core\Config\ConfigurableParamCollection;
 use Engine\Core\Module\Contract\ModuleInterface;
 use Engine\Core\Route\AppRoute;
-use Engine\Database\Contract\DbInterface;
 use Engine\Logger\Contract\LoggerInterface;
 use ReflectionClass;
 use ReflectionException;
@@ -305,9 +304,9 @@ abstract class AbstractApp
      */
     public function isComponentConfigured(string $class): bool
     {
-        return null !== ($this->mergedAppConfig->getElementBy('interface', $class)
-            ?? $this->mergedAppConfig->getElementBy('class', $class)
-            ?? null
+        return (
+            null !== $this->mergedAppConfig->getElementBy('interface', $class)
+            || null !== $this->mergedAppConfig->getElementBy('class', $class)
         );
     }
 
