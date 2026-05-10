@@ -28,18 +28,16 @@ use Throwable;
  * Example: php app some-module-example/controller-name/example param otherParam
  *    ---> SomeModuleExample\Controller\Console\ControllerName::ActionExample($param, $otherParam)
  */
-class ConsoleAbstractApp extends AbstractApp
+class ConsoleApp extends AbstractApp
 {
     /**
      * @param AbstractConfig $config
      * @param string $appRootPath
-     * @param bool $isDebug
+     * @param bool $debugMode
      *
      * @throws CollectionIntegrityException
-     * @throws CollectionTypeException
      * @throws ComponentResolveException
      * @throws CoreException
-     * @throws ReflectionException
      */
     public function __construct(
         AbstractConfig $config,

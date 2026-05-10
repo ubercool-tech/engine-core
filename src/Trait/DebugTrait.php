@@ -2,7 +2,7 @@
 
 namespace Engine\Trait;
 
-use Engine\Core\App\ConsoleAbstractApp;
+use Engine\Core\App\ConsoleApp;
 use JetBrains\PhpStorm\NoReturn;
 
 trait DebugTrait
@@ -15,7 +15,7 @@ trait DebugTrait
     #[NoReturn]
     public function d(mixed $var): void
     {
-        $isConsole = $this instanceof ConsoleAbstractApp;
+        $isConsole = $this instanceof ConsoleApp;
 
         if ($isConsole) {
             header('Content-type: text/html');

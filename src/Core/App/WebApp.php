@@ -33,7 +33,7 @@ use ReflectionMethod;
 use ReflectionNamedType;
 use Throwable;
 
-class WebAbstractApp extends AbstractApp
+class WebApp extends AbstractApp
 {
     use DebugTrait;
 
