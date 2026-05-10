@@ -23,7 +23,6 @@ use Throwable;
 #[AllowDynamicProperties]
 abstract class AbstractApp
 {
-    public DbInterface $db;
     public LoggerInterface $logger;
     private array $container = [];
     private ConfigurableCollection $mergedAppConfig;
