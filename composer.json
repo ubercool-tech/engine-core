@@ -23,7 +23,8 @@
     "ext-mysqli": "*",
     "ext-pgsql": "*",
     "ext-mongodb": "*",
-    "ext-soap": "*"
+    "ext-soap": "*",
+    "symfony/console": "^8.0"
   },
   "config": {
     "allow-plugins": {
