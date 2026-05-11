@@ -26,7 +26,6 @@ abstract class AbstractApp
     private array $container = [];
     private ConfigurableCollection $mergedAppConfig;
 
-
     /**
      * @throws CollectionIntegrityException
      */
@@ -65,34 +64,37 @@ abstract class AbstractApp
     /**
      * @template T of object
      *
-     * @param class-string<T> $class
-     * @param ConfigurableParamCollection|null $objectConfig
+     * @param class-string<T> $component
+     * @param ConfigurableParamCollection|null $config
      *
      * @return T
      *
      * @throws ComponentResolveException
      */
     protected function getComponent(
-        string $class,
-        ?ConfigurableParamCollection $objectConfig = null,
+        string $component,
+        ?ConfigurableParamCollection $config = null,
     ): object
     {
         try {
-            if (isset($this->container[$class])) {
-                return $this->container[$class];
+            if (isset($this->container[$component])) {
+                return $this->container[$component];
             }
 
-            if (!class_exists($class)) {
-                throw new CoreException('Class ' . $class . ' not found');
-            }
+            $this->loadModuleConfigByClass($component);
 
-            $this->loadModuleConfigByClass($class);
+            $interface = null;
+
+            if (!$config && $this->isComponentConfigured($component)) {
+                $componentConfiguration = $this->getComponentConfig($component);
+                $config = $componentConfiguration->config;
+            }
 
             return $this->instantiate(
-                class: $class,
-                objectConfig: new Configurable(
-                    class: $class,
-                    config: $objectConfig,
+                component: $component,
+                config: new Configurable(
+                    class: $componentConfiguration->class ?? $component,
+                    config: $config,
                 ),
                 fillContainer: true,
             );
@@ -103,15 +105,15 @@ abstract class AbstractApp
             | CoreException
             $e
         ) {
-            throw new ComponentResolveException('Unable to resolve component: ' . $class, 0 , $e);
+            throw new ComponentResolveException('Unable to resolve component: ' . $component, 0 , $e);
         }
     }
 
     /**
      * @template T of object
      *
-     * @param class-string<T> $class
-     * @param Configurable|null $objectConfig
+     * @param class-string<T> $component
+     * @param Configurable|null $config
      * @param bool|null $fillContainer
      *
      * @return T
@@ -122,8 +124,8 @@ abstract class AbstractApp
      * @throws ReflectionException
      */
     private function instantiate(
-        string $class,
-        ?Configurable $objectConfig = null,
+        string $component,
+        ?Configurable $config = null,
         ?bool $fillContainer = false
     ): object
     {
@@ -131,49 +133,49 @@ abstract class AbstractApp
         $orderedArgumentsNames = [];
         $variadicArgumentsNames = [];
 
-        if (!class_exists($class) && !interface_exists($class)) {
-            throw new CoreException('Class or interface ' . $class . ' not found');
+        if (!class_exists($component) && !interface_exists($component)) {
+            throw new CoreException('Class or interface ' . $component . ' not found');
         }
 
-        $this->loadModuleConfigByClass($class);
+        $this->loadModuleConfigByClass($component);
 
         /**
          * Прямой переданный конфиг
          */
-        if ($objectConfig?->config) {
+        if ($config?->config) {
             /**
-             * @var ConfigurableParam $config
+             * @var ConfigurableParam $nestedConfig
              */
-            foreach ($objectConfig->config->getElements() as $config) {
-                if ($config->value instanceof Configurable) {
+            foreach ($config->config->getElements() as $nestedConfig) {
+                if ($nestedConfig->value instanceof Configurable) {
                     // Exclude re-instancing particular instance of parameter with interface-type
-                    $temporaryInstantiatedArguments[$config->name] = (
-                        !$config->value->config
-                        && ($configured = $this->config->getConfig()->getElementBy('class', $config->value->class))
+                    $temporaryInstantiatedArguments[$nestedConfig->name] = (
+                        !$nestedConfig->value->config
+                        && ($configured = $this->getComponentConfig($nestedConfig->value->class))
                     )
                         ?  $this->instantiate(
-                            class: $configured->class,
-                            objectConfig: $configured
+                            component: $configured->interface ?? $configured->class,
+                            config: $configured
                         )
                         : $this->instantiate(
-                            class: $config->value->class,
-                            objectConfig: $config->value,
+                            component: $nestedConfig->value->class,
+                            config: $nestedConfig->value,
                         );
-                } elseif (is_array($config->value)) {
+                } elseif (is_array($nestedConfig->value)) {
                     // Variadic arguments
-                    $temporaryInstantiatedArguments[$config->name] = $config->value;
-                } elseif ($config->value instanceof ConfigurableCollection) {
+                    $temporaryInstantiatedArguments[$nestedConfig->name] = $nestedConfig->value;
+                } elseif ($nestedConfig->value instanceof ConfigurableCollection) {
                     /**
                      * @var Configurable $variadicInstance
                      */
-                    foreach ($config->value->getElements() as $variadicInstance) {
-                        $temporaryInstantiatedArguments[$config->name][] = $this->instantiate(
-                            class: $variadicInstance->class,
-                            objectConfig: $variadicInstance ?? null,
+                    foreach ($nestedConfig->value->getElements() as $variadicInstance) {
+                        $temporaryInstantiatedArguments[$nestedConfig->name][] = $this->instantiate(
+                            component: $variadicInstance->interface ?? $variadicInstance->class,
+                            config: $variadicInstance ?? null,
                         );
                     }
                 } else {
-                    $temporaryInstantiatedArguments[$config->name] = $config->value;
+                    $temporaryInstantiatedArguments[$nestedConfig->name] = $nestedConfig->value;
                 }
             }
         }
@@ -181,7 +183,7 @@ abstract class AbstractApp
         /**
          * Prioritized DI
          */
-        $constructor = new ReflectionClass($class)->getConstructor();
+        $constructor = new ReflectionClass($config->class ?? $component)->getConstructor();
         if ($constructor) {
             foreach ($constructor->getParameters() as $constructorParameter) {
                 /**
@@ -226,24 +228,21 @@ abstract class AbstractApp
                 }
 
                 // 3, 4
-                $appParamConfig = $this->mergedAppConfig->getElementBy('interface', $argumentClass) // 3
-                    ?? $this->mergedAppConfig->getElementBy('class', $argumentClass) // 4
-                    ?? null;
-
-                if ($appParamConfig) {
+                if ($appParamConfig = $this->getComponentConfig($argumentClass)) {
                     $temporaryInstantiatedArguments[$constructorParameter->name] = $this
                         ->instantiate(
-                            class: $appParamConfig->class,
-                            objectConfig: $appParamConfig,
+                            component: $appParamConfig->interface ?? $appParamConfig->class,
+                            config: $appParamConfig,
                             fillContainer: true,
                         );
                     continue;
                 }
+
                 // 5
-                if (class_exists($class) || interface_exists($class)) {
+                if (class_exists($argumentClass) || interface_exists($argumentClass)) {
                     $temporaryInstantiatedArguments[$constructorParameter->name] = $this
                         ->instantiate(
-                            class: $argumentClass,
+                            component: $argumentClass,
                         );
                     continue;
                 }
@@ -258,7 +257,7 @@ abstract class AbstractApp
         foreach ($orderedArgumentsNames as $orderedArgumentName) {
             if (!isset($temporaryInstantiatedArguments[$orderedArgumentName])) {
                 throw new CoreException(
-                    'Engine DI error occurred. Failed to resolve ' . $class . '::' . $orderedArgumentName
+                    'Engine DI error occurred. Failed to resolve ' . $component . '::' . $orderedArgumentName
                 );
             }
             $finalArgumentArray[] = $temporaryInstantiatedArguments[$orderedArgumentName];
@@ -271,12 +270,13 @@ abstract class AbstractApp
             }
         }
 
-        $instance = new $class(...$finalArgumentArray);
+        $classToInstantiate = $config ? $config->class : $component;
+        $instance = new $classToInstantiate(...$finalArgumentArray);
 
         if ($fillContainer) {
-            $this->container[$class] = $instance;
-            if ($objectConfig?->alias) {
-                $this->{$objectConfig->alias} = $this->container[$class];
+            $this->container[$component] = $instance;
+            if ($config?->alias) {
+                $this->{$config->alias} = $this->container[$component];
             }
         }
 
@@ -291,9 +291,15 @@ abstract class AbstractApp
      * @param string|null $interfaceName
      *
      * @return void
+     * @throws CoreException
      */
     public function setComponent(Object $object, ?string $interfaceName = null): void
     {
+        if (!$object instanceof $interfaceName) {
+            throw new CoreException(
+                'Class ' . $object . ' should implement '. $interfaceName
+            );
+        }
         $this->container[$interfaceName ?? $object::class] = $object;
     }
 
@@ -327,7 +333,7 @@ abstract class AbstractApp
             $this->mergedAppConfig = $this->mergedAppConfig->mergeWith(new ConfigurableCollection($componentConfig));
         } catch (Throwable $throwable) {
             throw new CoreException(
-                'Unable to confiture component: ' . $componentConfig->class,
+                'Unable to configure component: ' . $componentConfig->class,
                 0,
                 $throwable
             );
@@ -381,6 +387,18 @@ abstract class AbstractApp
                 }
             }
         }
+    }
+
+    /**
+     * @param string $class
+     *
+     * @return Configurable|null
+     */
+    private function getComponentConfig(string $class): ?Configurable
+    {
+       return $this->mergedAppConfig->getElementBy('interface', $class)
+           ?? $this->mergedAppConfig->getElementBy('class', $class)
+           ?? null;
     }
 
     /**

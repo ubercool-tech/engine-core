@@ -13,9 +13,8 @@ use PgSql\Result;
 
 class PostgresDb implements DbInterface
 {
-    private Connection $connection;
+    private ?Connection $connection = null;
     private ?string $sqlError = null;
-    private LoggerInterface $logger;
     private bool $debug = true;
 
     /**
@@ -27,28 +26,39 @@ class PostgresDb implements DbInterface
      * @param string|null $password
      * @param string|null $schema
      * @param string|null $charset
+     * @param bool $isDebug
+     */
+    public function __construct(
+        private string $host,
+        private int $port,
+        private string $dbName,
+        private LoggerInterface $logger,
+        private ?string $user = null,
+        private ?string $password = null,
+        private ?string $schema = null,
+        private ?string $charset = 'UTF8',
+        private bool $isDebug = false,
+    ) {
+    }
+
+    /**
+     * @return Connection
      *
      * @throws DatabaseException
      */
-    public function __construct(
-        string $host,
-        int $port,
-        string $dbName,
-        LoggerInterface $logger,
-        ?string $user = null,
-        ?string $password = null,
-        ?string $schema = null,
-        ?string $charset = 'UTF8',
-    ) {
-        $this->logger = $logger;
+    private function getConnection(): Connection
+    {
+        if ($this->connection instanceof Connection) {
+            return $this->connection;
+        }
 
         $connString = sprintf(
             'host=%s port=%d dbname=%s user=%s password=%s',
-            $host,
-            $port,
-            $dbName,
-            $user ?? '',
-            $password ?? ''
+            $this->host,
+            $this->port,
+            $this->dbName,
+            $this->user ?? '',
+            $this->password ?? ''
         );
 
         $conn = pg_connect($connString);
@@ -58,18 +68,22 @@ class PostgresDb implements DbInterface
 
             $this->logger->log(
                 new LogMessage(
-                    message: $this->sqlError,
-                    class: get_class($this),
+                    message: 'PostgreSQL Connection Error',
+                    class: self::class,
+                    extraData: [
+                        'connectionError' => $this->sqlError,
+                        'connectionString' => $connString
+                    ]
                 ),
             );
 
             throw new DatabaseException($this->sqlError);
         }
 
-        if ($schema) {
+        if ($this->schema) {
             $res = pg_query(
                 $conn,
-                'SET search_path TO "' . $this->escapeIdentifier($schema) . '"'
+                'SET search_path TO "' . $this->escapeIdentifier($this->schema) . '"'
             );
 
             if (!$res) {
@@ -78,19 +92,23 @@ class PostgresDb implements DbInterface
         }
 
         $this->connection = $conn;
+
+        return $this->connection;
     }
 
     /**
      * @param string $queryString
      *
      * @return array|null
+     *
+     * @throws DatabaseException
      */
     public function query(string $queryString): ?array
     {
-        $result = pg_query($this->connection, $queryString);
+        $result = pg_query($this->getConnection(), $queryString);
 
         if ($result === false) {
-            $this->sqlError = pg_last_error($this->connection);
+            $this->sqlError = pg_last_error($this->getConnection());
 
             if ($this->debug) {
                 echo $this->sqlError . ' ';
@@ -373,7 +391,7 @@ class PostgresDb implements DbInterface
      */
     public function beginTransaction(): void
     {
-        if (!pg_query($this->connection, 'BEGIN')) {
+        if (!pg_query($this->getConnection(), 'BEGIN')) {
             $this->fail('Error while BEGIN TRANSACTION', 'BEGIN');
         }
     }
@@ -385,7 +403,7 @@ class PostgresDb implements DbInterface
      */
     public function commitTransaction(): void
     {
-        if (!pg_query($this->connection, 'COMMIT')) {
+        if (!pg_query($this->getConnection(), 'COMMIT')) {
             $this->fail('Error while COMMIT', 'COMMIT');
         }
     }
@@ -397,7 +415,7 @@ class PostgresDb implements DbInterface
      */
     public function rollbackTransaction(): void
     {
-        if (!pg_query($this->connection, 'ROLLBACK')) {
+        if (!pg_query($this->getConnection(), 'ROLLBACK')) {
             $this->fail('Error while ROLLBACK', 'ROLLBACK');
         }
     }
@@ -510,7 +528,7 @@ class PostgresDb implements DbInterface
         $sql = $this->convertPlaceholders($sql);
 
         $result = pg_query_params(
-            $this->connection,
+            $this->getConnection(),
             $sql,
             $params
         );
@@ -564,7 +582,7 @@ class PostgresDb implements DbInterface
      */
     private function fail(string $prefix, string $sql): void
     {
-        $this->sqlError = pg_last_error($this->connection);
+        $this->sqlError = pg_last_error($this->getConnection());
 
         if ($this->debug) {
             echo $this->sqlError . ' ';
