@@ -1,20 +1,20 @@
 <?php
 
-namespace Engine\Core\Config;
+namespace Engine\Core\Component;
 
 use Engine\Core\Collection\AbstractCollection;
 use Engine\Core\Collection\Exception\CollectionIntegrityException;
 
-/** @extends AbstractCollection<Configurable> */
-class ConfigurableCollection extends AbstractCollection
+/** @extends AbstractCollection<ComponentDefinition> */
+class ComponentDefinitionCollection extends AbstractCollection
 {
     /**
-     * @param Configurable ...$elements
+     * @param ComponentDefinition ...$elements
      *
      * @throws CollectionIntegrityException
      */
     public function __construct(
-        Configurable ...$elements,
+        ComponentDefinition ...$elements,
     ) {
         parent::__construct(...$elements);
     }

@@ -2,9 +2,9 @@
 
 namespace Engine\Core\Module\Contract;
 
-use Engine\Core\Config\Contract\ConfigurableInterface;
+use Engine\Core\Component\Contract\DefinableInterface;
 
-interface ModuleInterface extends ConfigurableInterface
+interface ModuleInterface extends DefinableInterface
 {
 
 }

@@ -12,11 +12,11 @@ use Engine\Core\App\Exception\Handler\CoreHttpExceptionHandler;
 use Engine\Core\App\Exception\Service\CoreExceptionHandlerService;
 use Engine\Core\Collection\Exception\CollectionIntegrityException;
 use Engine\Core\Collection\Exception\CollectionTypeException;
-use Engine\Core\Config\AbstractConfig;
-use Engine\Core\Config\Configurable;
-use Engine\Core\Config\ConfigurableCollection;
-use Engine\Core\Config\ConfigurableParam;
-use Engine\Core\Config\ConfigurableParamCollection;
+use Engine\Core\Component\AbstractDefinition;
+use Engine\Core\Component\ComponentDefinition;
+use Engine\Core\Component\ComponentDefinitionCollection;
+use Engine\Core\Component\ComponentDefinitionParam;
+use Engine\Core\Component\ComponentDefinitionParamCollection;
 use Engine\Core\Module\Contract\ModuleInterface;
 use Engine\Core\Route\AppRoute;
 use ReflectionClass;
@@ -27,16 +27,16 @@ use Throwable;
 abstract class AbstractApp
 {
     private array $container = [];
-    private ConfigurableCollection $mergedAppConfig;
+    private ComponentDefinitionCollection $mergedAppConfig;
 
     /**
      * @throws CollectionIntegrityException
      */
     public function __construct(
-        protected AbstractConfig $config,
-        public string $appRootPath,
-        public ?AppRoute $route = null,
-        public bool $debugMode = false,
+        protected AbstractDefinition $config,
+        public string                $appRootPath,
+        public ?AppRoute             $route = null,
+        public bool                  $debugMode = false,
     )
     {
         $this->mergedAppConfig = $config->getConfig();
@@ -49,14 +49,14 @@ abstract class AbstractApp
             && class_exists($moduleClass)
             && is_subclass_of($moduleClass, ModuleInterface::class)
         ) {
-            if (is_callable([$moduleClass, 'getConfig'])) {
-                $this->mergedAppConfig = new ConfigurableCollection(
+            if (is_callable([$moduleClass, 'getDefinitions'])) {
+                $this->mergedAppConfig = new ComponentDefinitionCollection(
                     ...$this->mergedAppConfig->getElements(),
-                    ...$moduleClass::getConfig()->getElements(),
+                    ...$moduleClass::getDefinitions()->getElements(),
                 );
             }
-            $this->mergedAppConfig = new ConfigurableCollection(
-                new Configurable(
+            $this->mergedAppConfig = new ComponentDefinitionCollection(
+                new ComponentDefinition(
                     class: $moduleClass,
                 ),
                 ...$this->mergedAppConfig->getElements(),
@@ -68,15 +68,15 @@ abstract class AbstractApp
      * @template T of object
      *
      * @param class-string<T> $component
-     * @param ConfigurableParamCollection|null $config
+     * @param ComponentDefinitionParamCollection|null $config
      *
      * @return T
      *
      * @throws ComponentResolveException
      */
     protected function getComponent(
-        string $component,
-        ?ConfigurableParamCollection $config = null,
+        string                              $component,
+        ?ComponentDefinitionParamCollection $config = null,
     ): object
     {
         try {
@@ -93,7 +93,7 @@ abstract class AbstractApp
 
             return $this->instantiate(
                 component: $component,
-                config: new Configurable(
+                config: new ComponentDefinition(
                     class: $componentConfiguration->class ?? $component,
                     config: $config,
                 ),
@@ -114,7 +114,7 @@ abstract class AbstractApp
      * @template T of object
      *
      * @param class-string<T> $component
-     * @param Configurable|null $config
+     * @param ComponentDefinition|null $config
      * @param bool|null $fillContainer
      *
      * @return T
@@ -125,9 +125,9 @@ abstract class AbstractApp
      * @throws ReflectionException
      */
     private function instantiate(
-        string $component,
-        ?Configurable $config = null,
-        ?bool $fillContainer = false
+        string               $component,
+        ?ComponentDefinition $config = null,
+        ?bool                $fillContainer = false
     ): object
     {
         $temporaryInstantiatedArguments = [];
@@ -145,10 +145,10 @@ abstract class AbstractApp
          */
         if ($config?->config) {
             /**
-             * @var ConfigurableParam $nestedConfig
+             * @var ComponentDefinitionParam $nestedConfig
              */
             foreach ($config->config->getElements() as $nestedConfig) {
-                if ($nestedConfig->value instanceof Configurable) {
+                if ($nestedConfig->value instanceof ComponentDefinition) {
                     // Exclude re-instancing particular instance of parameter with interface-type
                     $temporaryInstantiatedArguments[$nestedConfig->name] = (
                         !$nestedConfig->value->config
@@ -165,9 +165,9 @@ abstract class AbstractApp
                 } elseif (is_array($nestedConfig->value)) {
                     // Variadic arguments
                     $temporaryInstantiatedArguments[$nestedConfig->name] = $nestedConfig->value;
-                } elseif ($nestedConfig->value instanceof ConfigurableCollection) {
+                } elseif ($nestedConfig->value instanceof ComponentDefinitionCollection) {
                     /**
-                     * @var Configurable $variadicInstance
+                     * @var ComponentDefinition $variadicInstance
                      */
                     foreach ($nestedConfig->value->getElements() as $variadicInstance) {
                         $temporaryInstantiatedArguments[$nestedConfig->name][] = $this->instantiate(
@@ -321,18 +321,18 @@ abstract class AbstractApp
     /**
      * Register a component's configuration
      *
-     * @param Configurable $componentConfig
+     * @param ComponentDefinition $componentConfig
      *
      * @throws CoreException
      */
-    public function configureComponent(Configurable $componentConfig): void
+    public function configureComponent(ComponentDefinition $componentConfig): void
     {
         if (isset($this->container[$componentConfig->class])) {
             throw new CoreException('Reconfiguration of initialized component is prohibited');
         }
 
         try {
-            $this->mergedAppConfig = $this->mergedAppConfig->mergeWith(new ConfigurableCollection($componentConfig));
+            $this->mergedAppConfig = $this->mergedAppConfig->mergeWith(new ComponentDefinitionCollection($componentConfig));
         } catch (Throwable $throwable) {
             throw new CoreException(
                 message: 'Unable to configure component: ' . $componentConfig->class,
@@ -376,15 +376,15 @@ abstract class AbstractApp
                     /**
                      * Module config is stored in result of static method on purpose
                      *
-                     * @var Configurable $instanceDependency
+                     * @var ComponentDefinition $instanceDependency
                      */
-                    foreach ($fullClassName::getConfig()->getElements() as $instanceDependency) {
+                    foreach ($fullClassName::getDefinitions()->getElements() as $instanceDependency) {
                         $existingDependency = $this->mergedAppConfig->getElementBy('interface', $instanceDependency->interface)
                             ?? $this->mergedAppConfig->getElementBy('class', $instanceDependency->class)
                             ?? null;
                         if ($existingDependency === null) {
                             $this->mergedAppConfig = $this->mergedAppConfig->mergeWith(
-                                new ConfigurableCollection($instanceDependency)
+                                new ComponentDefinitionCollection($instanceDependency)
                             );
                         }
                     }
@@ -396,9 +396,9 @@ abstract class AbstractApp
     /**
      * @param string $class
      *
-     * @return Configurable|null
+     * @return ComponentDefinition|null
      */
-    private function getComponentConfig(string $class): ?Configurable
+    private function getComponentConfig(string $class): ?ComponentDefinition
     {
        return $this->mergedAppConfig->getElementBy('interface', $class)
            ?? $this->mergedAppConfig->getElementBy('class', $class)
@@ -446,22 +446,22 @@ abstract class AbstractApp
         if (!$this->isComponentConfigured(ExceptionHandlerServiceInterface::class)) {
 
             $this->configureComponent(
-                new Configurable(
+                new ComponentDefinition(
                     class: CoreExceptionHandler::class,
                 )
             );
             $this->configureComponent(
-                new Configurable(
+                new ComponentDefinition(
                     class: CoreHttpExceptionHandler::class,
                 )
             );
 
             $this->configureComponent(
-                new Configurable(
+                new ComponentDefinition(
                     class: CoreExceptionHandlerService::class,
                     interface: ExceptionHandlerServiceInterface::class,
-                    config: new ConfigurableParamCollection(
-                        new ConfigurableParam(
+                    config: new ComponentDefinitionParamCollection(
+                        new ComponentDefinitionParam(
                             name: 'handlers',
                             value: $this
                                 ->config

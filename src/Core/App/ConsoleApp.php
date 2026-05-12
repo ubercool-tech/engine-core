@@ -11,8 +11,8 @@ use Engine\Core\App\Handler\CoreConsoleInputHandler;
 use Engine\Core\App\Handler\CoreConsoleOutputHandler;
 use Engine\Core\Collection\Exception\CollectionIntegrityException;
 use Engine\Core\Collection\Exception\CollectionTypeException;
-use Engine\Core\Config\AbstractConfig;
-use Engine\Core\Config\Configurable;
+use Engine\Core\Component\AbstractDefinition;
+use Engine\Core\Component\ComponentDefinition;
 use Engine\Core\Controller\Enum\ControllerTypeEnum;
 use Engine\Core\Route\AppRoute;
 use Engine\Helper\StringHelper;
@@ -34,7 +34,7 @@ class ConsoleApp extends AbstractApp
     use DebugTrait;
 
     /**
-     * @param AbstractConfig $config
+     * @param AbstractDefinition $config
      * @param string $appRootPath
      * @param bool $debugMode
      *
@@ -43,9 +43,9 @@ class ConsoleApp extends AbstractApp
      * @throws CoreException
      */
     public function __construct(
-        public AbstractConfig $config,
+        public AbstractDefinition $config,
         public string $appRootPath = '.',
-        public bool $debugMode = false,
+        public bool  $debugMode = false,
     )
     {
         $route = $this->getRoute();
@@ -87,7 +87,7 @@ class ConsoleApp extends AbstractApp
             );
         } catch (Throwable $e) {
             $this->configureComponent(
-                new Configurable(
+                new ComponentDefinition(
                     class: CoreConsoleOutputHandler::class,
                     interface: OutputHandlerInterface::class,
                 )
@@ -111,7 +111,7 @@ class ConsoleApp extends AbstractApp
     {
         if (!$this->isComponentConfigured(InputHandlerInterface::class)) {
             $this->configureComponent(
-                new Configurable(
+                new ComponentDefinition(
                     class: CoreConsoleInputHandler::class,
                     interface: InputHandlerInterface::class
                 )
@@ -206,7 +206,7 @@ class ConsoleApp extends AbstractApp
     {
         if (!$this->isComponentConfigured(OutputHandlerInterface::class)) {
             $this->configureComponent(
-                new Configurable(
+                new ComponentDefinition(
                     class: CoreConsoleOutputHandler::class,
                     interface: ExceptionHandlerInterface::class
                 )

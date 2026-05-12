@@ -1,8 +1,8 @@
 <?php
 
-namespace Engine\Core\Config;
+namespace Engine\Core\Component;
 
-readonly class ConfigurableParam
+readonly class ComponentDefinitionParam
 {
     public function __construct(
         public string $name,

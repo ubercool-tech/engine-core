@@ -12,8 +12,8 @@ use Engine\Core\App\Handler\CoreHttpInputHandler;
 use Engine\Core\App\Handler\CoreHttpOutputHandler;
 use Engine\Core\Collection\Exception\CollectionIntegrityException;
 use Engine\Core\Collection\Exception\CollectionTypeException;
-use Engine\Core\Config\AbstractConfig;
-use Engine\Core\Config\Configurable;
+use Engine\Core\Component\AbstractDefinition;
+use Engine\Core\Component\ComponentDefinition;
 use Engine\Core\Controller\Enum\ControllerTypeEnum;
 use Engine\Core\Dto\WebAppRequestDto;
 use Engine\Core\Http\Exception\InvalidRouteHttpException;
@@ -33,7 +33,7 @@ class WebApp extends AbstractApp
     public WebAppRequestDto $request;
 
     /**
-     * @param AbstractConfig $config
+     * @param AbstractDefinition $config
      * @param string $appRootPath
      * @param AppRoute|null $route
      * @param bool $debugMode
@@ -44,7 +44,7 @@ class WebApp extends AbstractApp
      * @throws ReflectionException
      */
     public function __construct(
-        protected AbstractConfig $config,
+        protected AbstractDefinition $config,
         public string $appRootPath,
         public ?AppRoute $route = null,
         public bool $debugMode = false,
@@ -137,7 +137,7 @@ class WebApp extends AbstractApp
     {
         if (!$this->isComponentConfigured(InputHandlerInterface::class)) {
             $this->configureComponent(
-                new Configurable(
+                new ComponentDefinition(
                     class: CoreHttpInputHandler::class,
                     interface: InputHandlerInterface::class
                 )
@@ -229,7 +229,7 @@ class WebApp extends AbstractApp
     {
         if (!$this->isComponentConfigured(OutputHandlerInterface::class)) {
             $this->configureComponent(
-                new Configurable(
+                new ComponentDefinition(
                     class: CoreHttpOutputHandler::class,
                     interface: OutputHandlerInterface::class
                 )
