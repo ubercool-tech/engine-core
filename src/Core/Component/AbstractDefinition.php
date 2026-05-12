@@ -2,10 +2,12 @@
 
 namespace Engine\Core\Component;
 
-abstract class AbstractDefinition
+use Engine\Core\Component\Contract\DefinableInterface;
+
+abstract class AbstractDefinition implements DefinableInterface
 {
     /**
      * @return ComponentDefinitionCollection
      */
-    abstract public function getConfig(): ComponentDefinitionCollection;
+    abstract static public function getDefinitions(): ComponentDefinitionCollection;
 }
