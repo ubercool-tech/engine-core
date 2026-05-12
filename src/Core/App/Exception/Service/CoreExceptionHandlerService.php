@@ -28,6 +28,8 @@ final class CoreExceptionHandlerService implements ExceptionHandlerServiceInterf
      * @param Throwable $throwable
      *
      * @return void
+     *
+     * @throws Throwable
      */
     public function handle(Throwable $throwable): void
     {
@@ -38,6 +40,7 @@ final class CoreExceptionHandlerService implements ExceptionHandlerServiceInterf
      * @param Throwable $throwable
      *
      * @return ExceptionHandlerInterface
+     * @throws Throwable
      */
     private function resolveHandler(Throwable $throwable): ExceptionHandlerInterface
     {
@@ -59,6 +62,10 @@ final class CoreExceptionHandlerService implements ExceptionHandlerServiceInterf
                 $bestDepth = $depth;
                 $bestHandler = $handler;
             }
+        }
+
+        if ($bestHandler === null) {
+            throw $throwable;
         }
 
         return $bestHandler;

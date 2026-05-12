@@ -25,10 +25,7 @@ final class CoreHttpExceptionHandler implements ExceptionHandlerInterface
 
         header('Content-Type: application/json');
 
-        echo json_encode(
-            ObjectHelper::getArrayWithSnakeCaseKeys($exception->getResponse()),
-            JSON_UNESCAPED_UNICODE
-        );
+        echo $exception;
     }
 
     /**

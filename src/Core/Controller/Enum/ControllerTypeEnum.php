@@ -2,9 +2,9 @@
 
 namespace Engine\Core\Controller\Enum;
 
-use Engine\Core\Contract\CoreStringTypeInterface;
+use Engine\Core\Controller\Contract\ControllerTypeInterface;
 
-enum ControllerTypeEnum: string implements CoreStringTypeInterface
+enum ControllerTypeEnum: string implements ControllerTypeInterface
 {
     case view = 'View';
     case rest = 'Rest';

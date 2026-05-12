@@ -14,9 +14,9 @@ use Engine\Logger\Enum\LogLevelEnum;
 class MongoDbLogger implements LoggerInterface
 {
     public function __construct(
-        public LogMessageLevelInterface $logLevel = LogLevelEnum::ERROR,
         public MongoDbInstance $mongoDb,
-        public ?string $collectionName = 'appLog'
+        public ?string $collectionName = 'appLog',
+        public LogMessageLevelInterface $logLevel = LogLevelEnum::ERROR,
     ) {}
 
     /**

@@ -190,8 +190,8 @@ class WebApp extends AbstractApp
         $controllerTypeName = ucfirst($routeArray[1]);
         try {
             $controllerType = ControllerTypeEnum::{strtolower($routeArray[1])};
-        } catch (Throwable) {
-            throw new InvalidRouteHttpException();
+        } catch (Throwable $e) {
+            throw new InvalidRouteHttpException(previous: $e);
         }
         $controllerName = isset($routeArray[3]) ? ucfirst($routeArray[3]) . 'Controller' : null;
         $moduleName = isset($routeArray[2])

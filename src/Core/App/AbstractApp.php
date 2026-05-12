@@ -19,6 +19,7 @@ use Engine\Core\Component\ComponentDefinitionParam;
 use Engine\Core\Component\ComponentDefinitionParamCollection;
 use Engine\Core\Module\Contract\ModuleInterface;
 use Engine\Core\Route\AppRoute;
+use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionException;
 use Throwable;
@@ -27,19 +28,23 @@ use Throwable;
 abstract class AbstractApp
 {
     private array $container = [];
-    private ComponentDefinitionCollection $mergedAppConfig;
 
     /**
      * @throws CollectionIntegrityException
      */
     public function __construct(
         protected AbstractDefinition $config,
-        public string                $appRootPath,
-        public ?AppRoute             $route = null,
-        public bool                  $debugMode = false,
+        public string $appRootPath,
+        public ?AppRoute $route = null,
+        public bool $debugMode = false,
+        private $mergedAppConfig = new ComponentDefinitionCollection(),
     )
     {
-        $this->mergedAppConfig = $config->getConfig();
+        $this->mergedAppConfig = $config::getDefinitions() ?? new ComponentDefinitionCollection();
+
+        if ($this->mergedAppConfig->isEmpty()) {
+            throw new InvalidArgumentException('Please provide non-empty application configuration');
+        }
 
         /**
          * Particular module configuration
@@ -313,8 +318,11 @@ abstract class AbstractApp
     public function isComponentConfigured(string $class): bool
     {
         return (
-            null !== $this->mergedAppConfig->getElementBy('interface', $class)
-            || null !== $this->mergedAppConfig->getElementBy('class', $class)
+            $this->mergedAppConfig
+            && (
+                null !== $this->mergedAppConfig->getElementBy('interface', $class)
+                || null !== $this->mergedAppConfig->getElementBy('class', $class)
+            )
         );
     }
 
@@ -332,6 +340,9 @@ abstract class AbstractApp
         }
 
         try {
+            if ($this->mergedAppConfig === null) {
+                $this->mergedAppConfig = new ComponentDefinitionCollection();
+            }
             $this->mergedAppConfig = $this->mergedAppConfig->mergeWith(new ComponentDefinitionCollection($componentConfig));
         } catch (Throwable $throwable) {
             throw new CoreException(
@@ -464,8 +475,7 @@ abstract class AbstractApp
                         new ComponentDefinitionParam(
                             name: 'handlers',
                             value: $this
-                                ->config
-                                ->getConfig()
+                                ->mergedAppConfig
                                 ->filterByInterface(ExceptionHandlerInterface::class)
                         )
                     )

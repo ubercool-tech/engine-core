@@ -19,8 +19,8 @@ class FileLogger implements LoggerInterface
      */
     public function __construct(
         public string $logPath,
-        public LogMessageLevelInterface $logLevel = LogLevelEnum::ERROR,
         public FileProcessorService $processor,
+        public LogMessageLevelInterface $logLevel = LogLevelEnum::ERROR,
     ) {
         $this->ensureDir();
     }
