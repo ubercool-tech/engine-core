@@ -10,8 +10,8 @@ use Engine\FileProcessor\Contract\Processor\FileMoveProcessorInterface;
 use Engine\FileProcessor\Contract\Processor\FileProcessorInterface;
 use Engine\FileProcessor\Contract\Processor\FileReadProcessorInterface;
 use Engine\FileProcessor\Contract\Processor\FileWriteProcessorInterface;
-use Engine\FileProcessor\Entity\AbstractFile;
-use Engine\FileProcessor\Exception\FileProcessorNotFoundException;
+use Engine\FileProcessor\Struct\AbstractFile;
+use Engine\FileProcessor\Exception\CoreFileProcessorNotFoundException;
 
 final class FileProcessorService
 {
@@ -35,7 +35,7 @@ final class FileProcessorService
      *
      * @return AbstractFile
      *
-     * @throws FileProcessorNotFoundException
+     * @throws CoreFileProcessorNotFoundException
      */
     public function writeFile(WritableFileInterface $file): AbstractFile
     {
@@ -49,7 +49,7 @@ final class FileProcessorService
      *
      * @return AbstractFile
      *
-     * @throws FileProcessorNotFoundException
+     * @throws CoreFileProcessorNotFoundException
      */
     public function readFile(ReadableFileInterface $file): AbstractFile
     {
@@ -64,7 +64,7 @@ final class FileProcessorService
      *
      * @return AbstractFile
      *
-     * @throws FileProcessorNotFoundException
+     * @throws CoreFileProcessorNotFoundException
      */
     public function moveFile(MovableFileInterface $file, $targetPath): AbstractFile
     {
@@ -79,7 +79,7 @@ final class FileProcessorService
      *
      * @return FileProcessorInterface
      *
-     * @throws FileProcessorNotFoundException
+     * @throws CoreFileProcessorNotFoundException
      */
     private function resolveProcessorForFile(
         FileInterface $file,
@@ -100,6 +100,13 @@ final class FileProcessorService
             $class = get_parent_class($class);
         }
 
-        throw new FileProcessorNotFoundException();
+        throw new CoreFileProcessorNotFoundException(
+            message: 'FileProcessor is not mapped for file',
+            sourceClass: self::class,
+            context: [
+                'fileClass' => $file::class,
+                'registeredProcessors' => array_keys($this->fileProcessorMapping)
+            ]
+        );
     }
 }

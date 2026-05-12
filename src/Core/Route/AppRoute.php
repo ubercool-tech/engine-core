@@ -2,7 +2,7 @@
 
 namespace Engine\Core\Route;
 
-use Engine\Core\Enum\ControllerTypeEnum;
+use Engine\Core\Controller\Contract\ControllerTypeInterface;
 
 readonly class AppRoute
 {
@@ -10,7 +10,7 @@ readonly class AppRoute
         public string $moduleName,
         public string $controllerClassName,
         public string $moduleClassName,
-        public ControllerTypeEnum $controllerType,
+        public ControllerTypeInterface $controllerType,
         public string $controllerName = 'DefaultController',
         public string $actionName = 'actionIndex',
         public ?string $viewPath = null,

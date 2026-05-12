@@ -7,13 +7,11 @@ use Engine\Api\Enum\ContentTypeEnum;
 use Engine\Api\Enum\ResponseCodeEnum;
 use Engine\Api\Contract\SoapApiClientInterface;
 use Engine\Api\Contract\SoapApiClientResponseInterface;
+use Engine\Api\Exception\CoreApiException;
 use Engine\Api\Structure\SoapApiClientRequest;
 use Engine\Api\Structure\SoapApiClientResponse;
 use Engine\Core\Dto\NameValueDto;
 use Engine\Core\Dto\NameValueDtoCollection;
-use Engine\Logger\Contract\LoggerInterface;
-use Engine\Logger\Structure\LogMessage;
-use Engine\Logger\Enum\LogLevelEnum;
 use SoapClient;
 use SoapFault;
 use Throwable;
@@ -21,10 +19,9 @@ use Throwable;
 class SoapApiClient implements SoapApiClientInterface
 {
     private array $clients = [];
-    private ?LogMessage $lastError = null;
+    private ?CoreApiException $lastError = null;
 
     public function __construct(
-        private readonly LoggerInterface $logger,
         private readonly NameValueDtoCollection $defaultOptions = new NameValueDtoCollection(),
     ) {}
 
@@ -32,6 +29,7 @@ class SoapApiClient implements SoapApiClientInterface
      * @param SoapApiClientRequest $request
      *
      * @return SoapApiClientResponse|null
+     * @throws CoreApiException
      */
     public function sendRequest(SoapApiClientRequest $request): ?SoapApiClientResponseInterface
     {
@@ -73,27 +71,24 @@ class SoapApiClient implements SoapApiClientInterface
                     : new NameValueDtoCollection(),
             );
         } catch (Throwable $e) {
-            $this->lastError = new LogMessage(
+            $this->lastError = new CoreApiException(
                 message: $e->getMessage(),
-                class: self::class,
-                messageLevel: LogLevelEnum::ERROR,
-                throwable: $e,
-                extraData: [
+                sourceClass: self::class,
+                previous: $e,
+                context: [
                     'soapRequest' => $client?->__getLastRequest(),
                     'soapResponse' => $client?->__getLastResponse(),
                 ]
             );
-
-            $this->logger->log($this->lastError);
-
-            return null;
         }
+
+        throw $this->getLastError();
     }
 
     /**
-     * @return LogMessage|null
+     * @return CoreApiException|null
      */
-    public function getLastError(): ?LogMessage
+    public function getLastError(): ?CoreApiException
     {
         return $this->lastError;
     }

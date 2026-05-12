@@ -6,5 +6,15 @@ use Throwable;
 
 interface ExceptionHandlerInterface
 {
-    public function handleException(Throwable $throwable): void;
+    /**
+     * @return class-string<Throwable>
+     */
+    public function getSupportedThrowable(): string;
+
+    /**
+     * @param Throwable $exception
+     *
+     * @return void
+     */
+    public function handle(Throwable $exception): void;
 }

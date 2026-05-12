@@ -4,8 +4,8 @@ namespace Engine\Database;
 
 use Engine\Database\Contract\DbInterface;
 use Engine\Database\Exception\CoreDatabaseException;
-use Engine\Database\Exception\DatabaseException;
 use Engine\Logger\Contract\LoggerInterface;
+use Engine\Logger\Enum\LogLevelEnum;
 use Engine\Logger\Structure\LogMessage;
 use InvalidArgumentException;
 use mysqli;
@@ -29,7 +29,7 @@ class MariaDb implements DbInterface
      * @param string|null $schema
      * @param string $charset
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function __construct(
         string $host,
@@ -54,41 +54,40 @@ class MariaDb implements DbInterface
         if ($mysqli->connect_errno) {
             $this->sqlError = $mysqli->connect_error;
 
-            $this->logger->log(
-                new LogMessage(
-                    message: $this->sqlError ?? 'MariaDB connect error',
-                    class: get_class($this),
-                ),
-            );
+            throw new CoreDatabaseException(
+                message: 'Error connecting to MariaDB',
+                sourceClass: self::class,
+                context: [
+                    'connectionError' => $this->sqlError
+                ]
 
-            throw new DatabaseException('Ошибка подключения к базе данных');
+            );
         }
 
         if (!$mysqli->set_charset($charset)) {
             $this->sqlError = $mysqli->error;
 
-            $this->logger->log(
-                new LogMessage(
-                    message: 'Error while SET NAMES: ' . $mysqli->error,
-                    class: get_class($this),
-                )
+            throw new CoreDatabaseException(
+                message: 'Error while performing SET NAMES',
+                context: [
+                    'charset' => $charset,
+                    'error' => $mysqli->error,
+                ]
             );
-
-            throw new DatabaseException('Ошибка настройки кодировки подключения');
         }
 
         if ($schema) {
             if (!$mysqli->query('USE `' . $this->escapeIdentifier($schema) . '`')) {
                 $this->sqlError = $mysqli->error;
 
-                $this->logger->log(
-                    new LogMessage(
-                        message: 'Error while USE schema: ' . $schema . '; ERRNO: ' . $mysqli->error,
-                        class: get_class($this),
-                    )
+                throw new CoreDatabaseException(
+                    message: 'Error occurred while performing USE schema',
+                    sourceClass: self::class,
+                    context: [
+                        'schema' => $schema,
+                        'error' => $mysqli->error,
+                    ]
                 );
-
-                throw new DatabaseException('Ошибка выбора схемы базы данных');
             }
         }
 
@@ -135,7 +134,7 @@ class MariaDb implements DbInterface
      *
      * @return array|null
      *
-     * @throws DatabaseException|CoreDatabaseException
+     * @throws CoreDatabaseException|CoreDatabaseException
      */
     public function select(
         string $destinationName,
@@ -167,7 +166,11 @@ class MariaDb implements DbInterface
                 [$type, $table, $on] = $join;
 
                 if ($type === null) {
-                    throw new CoreDatabaseException('Incorrect element structure passed to JOIN array');
+                    throw new CoreDatabaseException(
+                        message: 'Incorrect element structure passed to JOIN array',
+                        sourceClass: self::class,
+                        context: get_defined_vars(),
+                    );
                 }
 
                 $joinSql .= ' '
@@ -202,7 +205,7 @@ class MariaDb implements DbInterface
         $result = $stmt->get_result();
 
         if ($result === false) {
-            $this->fail('Error while SELECT', $sql);
+            $this->fail($sql, get_defined_vars());
         }
 
         $rows = $result->fetch_all(MYSQLI_ASSOC);
@@ -218,7 +221,7 @@ class MariaDb implements DbInterface
      *
      * @return int|string
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function insert(
         string $sourceName,
@@ -226,7 +229,11 @@ class MariaDb implements DbInterface
         array|string|null $additionalParams = null,
     ): int|string {
         if (count($values) === 0) {
-            throw new DatabaseException('Empty INSERT data');
+            throw new CoreDatabaseException(
+                message: 'Empty INSERT data bag',
+                sourceClass: self::class,
+                context: get_defined_vars()
+            );
         }
 
         $columns = array_keys($values);
@@ -249,14 +256,14 @@ class MariaDb implements DbInterface
         $stmt->close();
 
         if ($affected < 1 && $this->connection->errno) {
-            $this->fail('Error while INSERT', $sql);
+            $this->fail($sql, get_defined_vars());
         }
 
         return $this->connection->insert_id;
     }
 
     /**
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function update(
         string $destinationName,
@@ -266,7 +273,7 @@ class MariaDb implements DbInterface
         ?bool $trackChange = true,
     ): bool|int {
         if (count($values) === 0) {
-            throw new DatabaseException('Empty UPDATE data');
+            throw new CoreDatabaseException('Empty UPDATE data');
         }
 
         $setParts = [];
@@ -294,7 +301,7 @@ class MariaDb implements DbInterface
         $stmt->close();
 
         if ($this->connection->errno) {
-            $this->fail('Error while UPDATE', $sql);
+            $this->fail($sql, get_defined_vars());
         }
 
         if ($affected > 0) {
@@ -311,7 +318,7 @@ class MariaDb implements DbInterface
      *
      * @return bool
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function exists(
         string $destinationName,
@@ -330,7 +337,7 @@ class MariaDb implements DbInterface
         $result = $stmt->get_result();
 
         if ($result === false) {
-            $this->fail('Error while EXISTS', $sql);
+            $this->fail($sql, get_defined_vars());
         }
 
         $row = $result->fetch_assoc();
@@ -346,7 +353,7 @@ class MariaDb implements DbInterface
      *
      * @return int
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function count(
         string $destinationName,
@@ -364,7 +371,7 @@ class MariaDb implements DbInterface
         $result = $stmt->get_result();
 
         if ($result === false) {
-            $this->fail('Error while COUNT', $sql);
+            $this->fail($sql, get_defined_vars());
         }
 
         $row = $result->fetch_assoc();
@@ -376,36 +383,36 @@ class MariaDb implements DbInterface
     /**
      * @return void
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function beginTransaction(): void
     {
         if (!$this->connection->begin_transaction()) {
-            $this->fail('Error while BEGIN TRANSACTION', 'BEGIN TRANSACTION');
+            $this->fail('BEGIN TRANSACTION');
         }
     }
 
     /**
      * @return void
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function commitTransaction(): void
     {
         if (!$this->connection->commit()) {
-            $this->fail('Error while COMMIT', 'COMMIT');
+            $this->fail('COMMIT');
         }
     }
 
     /**
      * @return void
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function rollbackTransaction(): void
     {
         if (!$this->connection->rollback()) {
-            $this->fail('Error while ROLLBACK', 'ROLLBACK');
+            $this->fail('ROLLBACK');
         }
     }
 
@@ -540,7 +547,7 @@ class MariaDb implements DbInterface
      *
      * @return mysqli_stmt
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     private function prepareAndExecute(string $sql, array $params): mysqli_stmt
     {
@@ -551,7 +558,7 @@ class MariaDb implements DbInterface
         }
 
         if ($stmt === false) {
-            $this->fail('Error while PREPARE', $sql);
+            $this->fail($sql, get_defined_vars());
         }
 
         if (!empty($params)) {
@@ -590,7 +597,7 @@ class MariaDb implements DbInterface
 
         if (!$stmt->execute()) {
             $stmt->close();
-            $this->fail('Error while EXECUTE', $sql);
+            $this->fail($sql, get_defined_vars());
         }
 
         $timeMs = (microtime(true) - $start) * 1000;
@@ -647,14 +654,17 @@ class MariaDb implements DbInterface
     }
 
     /**
-     * @param string $prefix
      * @param string $sql
+     * @param array|null $params
      *
      * @return void
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
-    private function fail(string $prefix, string $sql): void
+    private function fail(
+        string $sql,
+        ?array $params = null,
+    ): void
     {
         $this->sqlError = $this->connection->error;
 
@@ -663,14 +673,15 @@ class MariaDb implements DbInterface
             echo $sql;
         }
 
-        $this->logger->log(
-            new LogMessage(
-                message: $prefix . ': ' . $sql . '; ERRNO: ' . $this->connection->error,
-                class: get_class($this),
-            )
+        throw new CoreDatabaseException(
+            message: 'MariaDB error occurred',
+            sourceClass: self::class,
+            context: [
+                'error' => $this->connection->error,
+                'sql' => $sql,
+                'params' => $params,
+            ]
         );
-
-        throw new DatabaseException('Error occurred while performing query');
     }
 
     /**
@@ -753,7 +764,8 @@ class MariaDb implements DbInterface
                     $interpolated,
                     json_encode($params, JSON_UNESCAPED_UNICODE)
                 ),
-                class: get_class($this),
+                sourceClass: self::class,
+                level: LogLevelEnum::INFO,
             )
         );
     }

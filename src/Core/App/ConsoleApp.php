@@ -9,12 +9,11 @@ use Engine\Core\App\Exception\ComponentResolveException;
 use Engine\Core\App\Exception\CoreException;
 use Engine\Core\App\Handler\CoreConsoleInputHandler;
 use Engine\Core\App\Handler\CoreConsoleOutputHandler;
-use Engine\Core\App\Handler\CoreExceptionHandler;
 use Engine\Core\Collection\Exception\CollectionIntegrityException;
 use Engine\Core\Collection\Exception\CollectionTypeException;
 use Engine\Core\Config\AbstractConfig;
 use Engine\Core\Config\Configurable;
-use Engine\Core\Enum\ControllerTypeEnum;
+use Engine\Core\Controller\Enum\ControllerTypeEnum;
 use Engine\Core\Route\AppRoute;
 use Engine\Helper\StringHelper;
 use Engine\Trait\DebugTrait;
@@ -44,19 +43,29 @@ class ConsoleApp extends AbstractApp
      * @throws CoreException
      */
     public function __construct(
-        AbstractConfig $config,
-        string $appRootPath = '.',
-        bool $debugMode = false,
+        public AbstractConfig $config,
+        public string $appRootPath = '.',
+        public bool $debugMode = false,
     )
     {
         $route = $this->getRoute();
 
         if (!class_exists($route->moduleClassName)) {
-            throw new CoreException('Module class ' . $route->moduleClassName . ' not found');
+            throw new CoreException(
+                message: 'Module class ' . $route->moduleClassName . ' not found',
+                context: [
+                    'route' => $route,
+                ]);
         }
 
         if (!class_exists($route->controllerClassName)) {
-            throw new CoreException('Controller class ' . $route->controllerClassName . ' not found');
+            throw new CoreException(
+                message: 'Controller class ' . $route->controllerClassName . ' not found',
+                context: [
+                    'route' => $route,
+                ]
+
+            );
         }
 
         parent::__construct(
@@ -207,30 +216,5 @@ class ConsoleApp extends AbstractApp
         $this
             ->getComponent(OutputHandlerInterface::class)
             ->outputResponse($response);
-    }
-
-    /**
-     * @param Throwable $exception
-     *
-     * @return void
-     *
-     * @throws ComponentResolveException|CoreException
-     */
-    protected function handleException(Throwable $exception): void
-    {
-        if (!$this->isComponentConfigured(ExceptionHandlerInterface::class)) {
-            $this->configureComponent(
-                new Configurable(
-                    class: CoreExceptionHandler::class,
-                    interface: ExceptionHandlerInterface::class
-                )
-            );
-        }
-
-        $this
-            ->getComponent(ExceptionHandlerInterface::class)
-            ->handleException(
-                $exception
-            );
     }
 }

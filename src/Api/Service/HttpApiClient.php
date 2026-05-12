@@ -2,29 +2,23 @@
 
 namespace Engine\Api\Service;
 
-use DateTimeImmutable;
 use Engine\Api\Contract\HttpApiClientInterface;
 use Engine\Api\Enum\ContentTypeEnum;
-use Engine\Api\Exception\ApiCoreException;
+use Engine\Api\Exception\CoreApiException;
 use Engine\Api\Structure\HttpApiClientRequest;
 use Engine\Api\Structure\HttpApiClientResponse;
 use Engine\Core\Collection\Exception\CollectionIntegrityException;
 use Engine\Core\Dto\NameValueDto;
 use Engine\Core\Dto\NameValueDtoCollection;
-use Engine\Logger\Contract\LoggerInterface;
-use Engine\Logger\Structure\LogMessage;
-use Engine\Logger\Enum\LogLevelEnum;
 
 class HttpApiClient implements HttpApiClientInterface
 {
-    private ?LogMessage $lastError = null;
+    private ?CoreApiException $lastError = null;
 
     /**
-     * @param LoggerInterface $logger
      * @param int|null $requestTimeout Timeout in seconts
      */
     public function __construct(
-        private LoggerInterface $logger,
         private ?int $requestTimeout = 20,
     ) {}
 
@@ -32,7 +26,7 @@ class HttpApiClient implements HttpApiClientInterface
      * @param HttpApiClientRequest $request
      * @return HttpApiClientResponse|null
      * @throws CollectionIntegrityException
-     * @throws ApiCoreException
+     * @throws CoreApiException
      */
     public function sendRequest(HttpApiClientRequest $request): ?HttpApiClientResponse
     {
@@ -64,6 +58,7 @@ class HttpApiClient implements HttpApiClientInterface
         ];
         $context = stream_context_create($opts);
         $timeStart = microtime(true);
+
         if ($response = @file_get_contents($request->url, false, $context)) {
 
             $headers = http_get_last_response_headers();
@@ -83,34 +78,19 @@ class HttpApiClient implements HttpApiClientInterface
                     )
                 ),
             );
-        } else {
-            $error = new LogMessage(
-                message: 'Internal error occurred while performing a request to resource',
-                class: get_class($this),
-                messageLevel: LogLevelEnum::ERROR,
-                date: new DateTimeImmutable(),
-                extraData: [
-                    'request' => $request,
-                    'response' =>
-                        [
-                            'headers' => http_get_last_response_headers(),
-                        ]
-                ],
-            );
-
-            $this->lastError = $error;
-            $this->logger->log($error);
         }
 
-        return null;
-    }
+        $this->lastError = new CoreApiException(
+            message: 'Internal error occurred while performing a request to resource',
+            sourceClass: self::class,
+            context: [
+                'request' => $request,
+                'duration' => round((microtime(true) - $timeStart), 2),
+                'response' => http_get_last_response_headers(),
+            ],
+        );
 
-    /**
-     * @return LogMessage|null
-     */
-    public function getLastError(): ?LogMessage
-    {
-        return $this->lastError;
+        throw $this->lastError;
     }
 
     /**
@@ -118,7 +98,7 @@ class HttpApiClient implements HttpApiClientInterface
      *
      * @return int
      *
-     * @throws ApiCoreException
+     * @throws CoreApiException
      */
     private function parseResponseCode(array $headers): int
     {
@@ -128,7 +108,7 @@ class HttpApiClient implements HttpApiClientInterface
             }
         }
 
-        throw new ApiCoreException('Header Response code parsing error');
+        throw new CoreApiException('Header Response code parsing error');
     }
 
     /**
@@ -136,7 +116,7 @@ class HttpApiClient implements HttpApiClientInterface
      *
      * @return string
      *
-     * @throws ApiCoreException
+     * @throws CoreApiException
      */
     private function parseContentType(array $headers): string
     {
@@ -146,6 +126,14 @@ class HttpApiClient implements HttpApiClientInterface
             }
         }
 
-        throw new ApiCoreException('Content-type not resolved');
+        throw new CoreApiException('Content-type not resolved');
+    }
+
+    /**
+     * @return CoreApiException|null
+     */
+    public function getLastError(): ?CoreApiException
+    {
+        return $this->lastError;
     }
 }

@@ -3,7 +3,7 @@
 namespace Engine\FileProcessor\Contract\Processor;
 
 use Engine\FileProcessor\Contract\File\MovableFileInterface;
-use Engine\FileProcessor\Entity\AbstractFile;
+use Engine\FileProcessor\Struct\AbstractFile;
 
 interface FileMoveProcessorInterface extends FileProcessorInterface
 {

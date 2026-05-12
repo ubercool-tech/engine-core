@@ -2,9 +2,9 @@
 
 namespace Engine\Core\Collection\Exception;
 
-use Exception;
+use Engine\Core\App\Exception\CoreException;
 
-class CollectionException extends Exception
+class CollectionException extends CoreException
 {
 
 }

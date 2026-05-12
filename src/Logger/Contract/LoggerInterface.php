@@ -2,14 +2,12 @@
 
 namespace Engine\Logger\Contract;
 
-use Engine\Logger\Structure\LogMessage;
-
 interface LoggerInterface
 {
     /**
-     * @param LogMessage $message
+     * @param LogMessageInterface $message
      *
      * @return void
      */
-    public function log(LogMessage $message): void;
+    public function log(LogMessageInterface $message): void;
 }

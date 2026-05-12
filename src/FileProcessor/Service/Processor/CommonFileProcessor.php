@@ -5,8 +5,8 @@ namespace Engine\FileProcessor\Service\Processor;
 use Engine\Core\Collection\StringCollection;
 use Engine\FileProcessor\Contract\File\MovableFileInterface;
 use Engine\FileProcessor\Contract\Processor\FileMoveProcessorInterface;
-use Engine\FileProcessor\Entity\AbstractFile;
-use Engine\FileProcessor\Entity\CommonFile;
+use Engine\FileProcessor\Struct\AbstractFile;
+use Engine\FileProcessor\Struct\CommonFile;
 
 class CommonFileProcessor implements FileMoveProcessorInterface
 {

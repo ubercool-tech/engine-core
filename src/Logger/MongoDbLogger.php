@@ -2,17 +2,19 @@
 
 namespace Engine\Logger;
 
-use Engine\Database\Exception\DatabaseException;
+use Engine\Database\Exception\CoreDatabaseException;
 use Engine\Database\MongoDb as MongoDbInstance;
 use Engine\Helper\ObjectHelper;
 use Engine\Logger\Contract\LoggerInterface;
+use Engine\Logger\Contract\LogMessageInterface;
+use Engine\Logger\Contract\LogMessageLevelInterface;
 use Engine\Logger\Structure\LogMessage;
 use Engine\Logger\Enum\LogLevelEnum;
 
 class MongoDbLogger implements LoggerInterface
 {
     public function __construct(
-        public string $logLevel,
+        public LogMessageLevelInterface $logLevel = LogLevelEnum::ERROR,
         public MongoDbInstance $mongoDb,
         public ?string $collectionName = 'appLog'
     ) {}
@@ -21,11 +23,11 @@ class MongoDbLogger implements LoggerInterface
      * @param LogMessage $message
      *
      * @return void
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
-    public function log(LogMessage $message): void
+    public function log(LogMessageInterface $message): void
     {
-        if ($message->messageLevel->value > LogLevelEnum::{$this->logLevel}->value) {
+        if ($message->getLevel()->value() > $this->logLevel->value()) {
             return;
         }
 

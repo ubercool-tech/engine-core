@@ -2,9 +2,9 @@
 
 namespace Engine\Api\Contract;
 
-use Engine\Logger\Structure\LogMessage;
+use Engine\Api\Exception\CoreApiException;
 
 interface ApiClientInterface
 {
-    public function getLastError(): ?LogMessage;
+    public function getLastError(): ?CoreApiException;
 }

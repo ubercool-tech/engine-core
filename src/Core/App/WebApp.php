@@ -4,30 +4,23 @@ namespace Engine\Core\App;
 
 use Engine\Api\Enum\ContentTypeEnum;
 use Engine\Api\Enum\RequestMethodEnum;
-use Engine\Core\App\Contract\ExceptionHandlerInterface;
 use Engine\Core\App\Contract\InputHandlerInterface;
 use Engine\Core\App\Contract\OutputHandlerInterface;
 use Engine\Core\App\Exception\ComponentResolveException;
 use Engine\Core\App\Exception\CoreException;
-use Engine\Core\App\Handler\CoreExceptionHandler;
 use Engine\Core\App\Handler\CoreHttpInputHandler;
 use Engine\Core\App\Handler\CoreHttpOutputHandler;
 use Engine\Core\Collection\Exception\CollectionIntegrityException;
 use Engine\Core\Collection\Exception\CollectionTypeException;
 use Engine\Core\Config\AbstractConfig;
 use Engine\Core\Config\Configurable;
+use Engine\Core\Controller\Enum\ControllerTypeEnum;
 use Engine\Core\Dto\WebAppRequestDto;
-use Engine\Core\Enum\ControllerTypeEnum;
-use Engine\Core\Http\NotAllowedHttpException;
-use Engine\Core\Http\NotFoundHttpException;
-use Engine\Core\Http\UnauthorizedHttpException;
+use Engine\Core\Http\Exception\InvalidRouteHttpException;
+use Engine\Core\Http\Exception\NotFoundHttpException;
 use Engine\Core\Route\AppRoute;
-use Engine\Database\Exception\DataNotFoundException;
 use Engine\Helper\StringHelper;
-use Engine\Logger\Enum\LogLevelEnum;
-use Engine\Logger\Structure\LogMessage;
 use Engine\Trait\DebugTrait;
-use JetBrains\PhpStorm\NoReturn;
 use ReflectionException;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -54,7 +47,7 @@ class WebApp extends AbstractApp
         protected AbstractConfig $config,
         public string $appRootPath,
         public ?AppRoute $route = null,
-        public readonly bool $debugMode = false,
+        public bool $debugMode = false,
     ) {
         try {
             $route = $route ?? $this->getRoute();
@@ -119,34 +112,13 @@ class WebApp extends AbstractApp
 
             $this->setComponent($this->request);
             $params = $this->getParams($controller, $this->route);
-            try {
-                $this->outputResponse(
-                    $controller->{$route->actionName}(
-                        ...$params
-                    )
-                );
-            } catch (Throwable $e) {
-                $this->handleException($e);
-            }
-
-            $this->logger->log(
-                new LogMessage(
-                    message: 'Web exception occurred',
-                    class: $controller::class,
-                    messageLevel: LogLevelEnum::ERROR,
-                    extraData: [
-                        'route' => $this->route,
-                        'params' => $params,
-                    ]
+            $this->outputResponse(
+                $controller->{$route->actionName}(
+                    ...$params
                 )
             );
-
-        } catch (NotAllowedHttpException) {
-            $this->throwNotAllowedError();
-        } catch (NotFoundHttpException|DataNotFoundException) {
-            $this->throwNotFoundError();
-        } catch (UnauthorizedHttpException) {
-            $this->throwUnauthorizedError();
+        } catch (Throwable $exception) {
+            $this->handleException($exception);
         }
     }
 
@@ -163,7 +135,7 @@ class WebApp extends AbstractApp
      */
     protected function getParams(Object $controllerObject, AppRoute $route): array
     {
-        if ($this->isComponentConfigured(InputHandlerInterface::class)) {
+        if (!$this->isComponentConfigured(InputHandlerInterface::class)) {
             $this->configureComponent(
                 new Configurable(
                     class: CoreHttpInputHandler::class,
@@ -209,7 +181,7 @@ class WebApp extends AbstractApp
     }
 
     /**
-     * @throws NotAllowedHttpException
+     * @throws InvalidRouteHttpException
      */
     protected function getRoute(): AppRoute
     {
@@ -219,7 +191,7 @@ class WebApp extends AbstractApp
         try {
             $controllerType = ControllerTypeEnum::{strtolower($routeArray[1])};
         } catch (Throwable) {
-            throw new NotAllowedHttpException();
+            throw new InvalidRouteHttpException();
         }
         $controllerName = isset($routeArray[3]) ? ucfirst($routeArray[3]) . 'Controller' : null;
         $moduleName = isset($routeArray[2])
@@ -249,34 +221,13 @@ class WebApp extends AbstractApp
         return new AppRoute(...$params);
     }
 
-    #[NoReturn]
-    protected function throwNotFoundError(): void
-    {
-        header('HTTP/1.0 404 Not Found', true, 404);
-        die();
-    }
-
-    #[NoReturn]
-    protected function throwUnauthorizedError(): void
-    {
-        header('HTTP/1.0 403 Unauthorized', true, 403);
-        die();
-    }
-
-    #[NoReturn]
-    protected function throwNotAllowedError(): void
-    {
-        header('HTTP/1.0 401 Not Allowed', true, 401);
-        die();
-    }
-
     /**
      * @throws CoreException
      * @throws ComponentResolveException
      */
     protected function outputResponse(mixed $response): void
     {
-        if ($this->isComponentConfigured(OutputHandlerInterface::class)) {
+        if (!$this->isComponentConfigured(OutputHandlerInterface::class)) {
             $this->configureComponent(
                 new Configurable(
                     class: CoreHttpOutputHandler::class,
@@ -287,34 +238,8 @@ class WebApp extends AbstractApp
 
         $this
             ->getComponent(OutputHandlerInterface::class)
-            ->handleException(
+            ->outputResponse(
                 $response
-            );
-    }
-
-    /**
-     * @param Throwable $exception
-     *
-     * @return void
-     *
-     * @throws ComponentResolveException
-     * @throws CoreException
-     */
-    protected function handleException(Throwable $exception): void
-    {
-        if (!$this->isComponentConfigured(ExceptionHandlerInterface::class)) {
-            $this->configureComponent(
-                new Configurable(
-                    class: CoreExceptionHandler::class,
-                    interface: ExceptionHandlerInterface::class
-                )
-            );
-        }
-
-        $this
-            ->getComponent(OutputHandlerInterface::class)
-            ->handleException(
-                $exception
             );
     }
 }

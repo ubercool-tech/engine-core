@@ -18,4 +18,22 @@ class ConfigurableCollection extends AbstractCollection
     ) {
         parent::__construct(...$elements);
     }
+
+    /**
+     * @param string $interfaceName
+     *
+     * @return self
+     * @throws CollectionIntegrityException
+     */
+    public function filterByInterface(string $interfaceName): self
+    {
+        $filtered = [];
+        foreach ($this->elements as $registeredComponent) {
+            if (is_subclass_of($registeredComponent->class, $interfaceName)) {
+                $filtered[] = $registeredComponent;
+            }
+        }
+
+        return new self(...$filtered);
+    }
 }

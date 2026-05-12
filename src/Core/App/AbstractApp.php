@@ -3,8 +3,13 @@
 namespace Engine\Core\App;
 
 use AllowDynamicProperties;
+use Engine\Core\App\Contract\ExceptionHandlerInterface;
 use Engine\Core\App\Exception\ComponentResolveException;
+use Engine\Core\App\Exception\Contract\ExceptionHandlerServiceInterface;
 use Engine\Core\App\Exception\CoreException;
+use Engine\Core\App\Exception\Handler\CoreExceptionHandler;
+use Engine\Core\App\Exception\Handler\CoreHttpExceptionHandler;
+use Engine\Core\App\Exception\Service\CoreExceptionHandlerService;
 use Engine\Core\Collection\Exception\CollectionIntegrityException;
 use Engine\Core\Collection\Exception\CollectionTypeException;
 use Engine\Core\Config\AbstractConfig;
@@ -14,7 +19,6 @@ use Engine\Core\Config\ConfigurableParam;
 use Engine\Core\Config\ConfigurableParamCollection;
 use Engine\Core\Module\Contract\ModuleInterface;
 use Engine\Core\Route\AppRoute;
-use Engine\Logger\Contract\LoggerInterface;
 use ReflectionClass;
 use ReflectionException;
 use Throwable;
@@ -22,7 +26,6 @@ use Throwable;
 #[AllowDynamicProperties]
 abstract class AbstractApp
 {
-    public LoggerInterface $logger;
     private array $container = [];
     private ConfigurableCollection $mergedAppConfig;
 
@@ -33,7 +36,7 @@ abstract class AbstractApp
         protected AbstractConfig $config,
         public string $appRootPath,
         public ?AppRoute $route = null,
-        public readonly bool $debugMode = false,
+        public bool $debugMode = false,
     )
     {
         $this->mergedAppConfig = $config->getConfig();
@@ -82,8 +85,6 @@ abstract class AbstractApp
             }
 
             $this->loadModuleConfigByClass($component);
-
-            $interface = null;
 
             if (!$config && $this->isComponentConfigured($component)) {
                 $componentConfiguration = $this->getComponentConfig($component);
@@ -293,13 +294,14 @@ abstract class AbstractApp
      * @return void
      * @throws CoreException
      */
-    public function setComponent(Object $object, ?string $interfaceName = null): void
+    public function setComponent(object $object, ?string $interfaceName = null): void
     {
-        if (!$object instanceof $interfaceName) {
+        if ($interfaceName && !($object instanceof $interfaceName)) {
             throw new CoreException(
-                'Class ' . $object . ' should implement '. $interfaceName
+                'Class ' . $object . ' should implement ' . $interfaceName
             );
         }
+
         $this->container[$interfaceName ?? $object::class] = $object;
     }
 
@@ -333,9 +335,11 @@ abstract class AbstractApp
             $this->mergedAppConfig = $this->mergedAppConfig->mergeWith(new ConfigurableCollection($componentConfig));
         } catch (Throwable $throwable) {
             throw new CoreException(
-                'Unable to configure component: ' . $componentConfig->class,
-                0,
-                $throwable
+                message: 'Unable to configure component: ' . $componentConfig->class,
+                previous: $throwable,
+                context: [
+                    'componentConfig' => $componentConfig
+                ]
             );
         }
     }
@@ -426,6 +430,49 @@ abstract class AbstractApp
      * @param Throwable $exception
      *
      * @return void
+     *
+     * @throws ComponentResolveException|CoreException
      */
-    abstract protected function handleException(Throwable $exception): void;
+    protected function handleException(Throwable $exception): void
+    {
+        $this->getExceptionHandler()->handle($exception);
+    }
+
+    /**
+     * @throws CoreException
+     */
+    protected function getExceptionHandler(): ExceptionHandlerServiceInterface
+    {
+        if (!$this->isComponentConfigured(ExceptionHandlerServiceInterface::class)) {
+
+            $this->configureComponent(
+                new Configurable(
+                    class: CoreExceptionHandler::class,
+                )
+            );
+            $this->configureComponent(
+                new Configurable(
+                    class: CoreHttpExceptionHandler::class,
+                )
+            );
+
+            $this->configureComponent(
+                new Configurable(
+                    class: CoreExceptionHandlerService::class,
+                    interface: ExceptionHandlerServiceInterface::class,
+                    config: new ConfigurableParamCollection(
+                        new ConfigurableParam(
+                            name: 'handlers',
+                            value: $this
+                                ->config
+                                ->getConfig()
+                                ->filterByInterface(ExceptionHandlerInterface::class)
+                        )
+                    )
+                )
+            );
+        }
+
+        return $this->getComponent(ExceptionHandlerServiceInterface::class);
+    }
 }

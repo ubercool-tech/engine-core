@@ -8,8 +8,9 @@ use Engine\FileProcessor\Contract\File\ReadableFileInterface;
 use Engine\FileProcessor\Contract\File\WritableFileInterface;
 use Engine\FileProcessor\Contract\Processor\FileReadProcessorInterface;
 use Engine\FileProcessor\Contract\Processor\FileWriteProcessorInterface;
-use Engine\FileProcessor\Entity\AbstractFile;
-use Engine\FileProcessor\Entity\LogFile;
+use Engine\FileProcessor\Exception\CoreFileProcessorException;
+use Engine\FileProcessor\Struct\AbstractFile;
+use Engine\FileProcessor\Struct\LogFile;
 
 class LogFileProcessor implements FileWriteProcessorInterface, FileReadProcessorInterface
 {
@@ -23,6 +24,11 @@ class LogFileProcessor implements FileWriteProcessorInterface, FileReadProcessor
         );
     }
 
+    /**
+     * @param ReadableFileInterface $file
+     *
+     * @return AbstractFile
+     */
     public function read(ReadableFileInterface $file): AbstractFile
     {
         return new LogFile(
@@ -51,7 +57,13 @@ class LogFileProcessor implements FileWriteProcessorInterface, FileReadProcessor
         );
 
         if (!$result) {
-            throw new CoreException('Unable to save log file: ' . $file->path);
+            throw new CoreFileProcessorException(
+                message: 'Unable to save log file: ' . $file->path,
+                sourceClass: self::class,
+                context: [
+                    'file' => $file->path,
+                ]
+            );
         }
 
         $file->isSaved = true;

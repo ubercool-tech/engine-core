@@ -3,9 +3,8 @@
 namespace Engine\Database;
 
 use Engine\Database\Contract\DbInterface;
-use Engine\Database\Exception\DatabaseException;
-use Engine\Database\Exception\DataNotFoundException;
-use Engine\Logger\Contract\LoggerInterface;
+use Engine\Database\Exception\CoreDatabaseException;
+use Engine\Database\Exception\DataNotFoundExceptionCore;
 use MongoDB\Driver\BulkWrite;
 use MongoDB\Driver\Command;
 use MongoDB\Driver\Exception\Exception;
@@ -18,22 +17,16 @@ class MongoDb implements DbInterface
 {
     private Manager $mongo;
 
-    private LoggerInterface $logger;
-
-    private bool $debug = false;
-
     /**
      * @param string $host
      * @param int $port
      * @param string $dbName
-     * @param LoggerInterface $logger
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function __construct(
         string $host,
         int $port,
         private string  $dbName,
-        LoggerInterface $logger,
     )
     {
         try {
@@ -44,7 +37,15 @@ class MongoDb implements DbInterface
             );
 
         } catch (Throwable $e) {
-            throw new DatabaseException('Error setting up MongoDB instance', 0, $e);
+            throw new CoreDatabaseException(
+                message: 'Error setting up MongoDB instance',
+                sourceClass: self::class,
+                previous: $e,
+                context: [
+                    'message' => $e->getMessage(),
+                    'params' => get_defined_vars(),
+                ]
+            );
         }
     }
 
@@ -58,7 +59,7 @@ class MongoDb implements DbInterface
      *
      * @return array
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      * @throws Exception
      */
     public function select(
@@ -99,7 +100,16 @@ class MongoDb implements DbInterface
                 }
             }
         } catch (RuntimeException $e) {
-            throw new DatabaseException('Error occurred while running mongoDB SELECT', 0, $e);
+            throw new CoreDatabaseException(
+                message: 'MongoDB error',
+                sourceClass: self::class,
+                previous: $e,
+                context: [
+                    'method' => __METHOD__,
+                    'error' => $e->getMessage(),
+                    'params' => get_defined_vars(),
+                ]
+            );
         }
 
         return [];
@@ -115,7 +125,7 @@ class MongoDb implements DbInterface
      *
      * @return bool
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function upsert(
         $collection,
@@ -146,7 +156,16 @@ class MongoDb implements DbInterface
                 or ($result->getMatchedCount() == 0
                     and $result->getUpsertedCount() > 0);
         } catch (Throwable $e) {
-            throw new DatabaseException('Error occurred while running mongoDB UPSERT', 0, $e);
+            throw new CoreDatabaseException(
+                message: 'MongoDB error',
+                sourceClass: self::class,
+                previous: $e,
+                context: [
+                    'method' => __METHOD__,
+                    'error' => $e->getMessage(),
+                    'params' => get_defined_vars(),
+                ]
+            );
         }
     }
 
@@ -157,7 +176,7 @@ class MongoDb implements DbInterface
      *
      * @return int|string
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function insert(
         string $sourceName,
@@ -173,14 +192,23 @@ class MongoDb implements DbInterface
                 return (string)$id;
             }
         } catch (Throwable $e) {
-            throw new DatabaseException('Error occurred while running mongoDB INSERT', 0, $e);
+            throw new CoreDatabaseException(
+                message: 'MongoDB error',
+                sourceClass: self::class,
+                previous: $e,
+                context: [
+                    'method' => __METHOD__,
+                    'error' => $e->getMessage(),
+                    'params' => get_defined_vars(),
+                ]
+            );
         }
 
         return 0;
     }
 
     /**
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function delete(
         string $collection,
@@ -195,7 +223,16 @@ class MongoDb implements DbInterface
                 return true;
             }
         } catch (RuntimeException $e) {
-            throw new DatabaseException($e);
+            throw new CoreDatabaseException(
+                message: 'MongoDB error',
+                sourceClass: self::class,
+                previous: $e,
+                context: [
+                    'method' => __METHOD__,
+                    'error' => $e->getMessage(),
+                    'params' => get_defined_vars(),
+                ]
+            );
         }
 
         return false;
@@ -207,7 +244,7 @@ class MongoDb implements DbInterface
      * @param array $query
      *
      * @return false|mixed
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function distinct($collection, $filed, array $query = []): mixed
     {
@@ -226,14 +263,23 @@ class MongoDb implements DbInterface
                 }
             }
         } catch (Throwable $e) {
-            throw new DatabaseException('Error occurred while running mongoDB DISTINCT', 0, $e);
+            throw new CoreDatabaseException(
+                message: 'MongoDB error',
+                sourceClass: self::class,
+                previous: $e,
+                context: [
+                    'method' => __METHOD__,
+                    'error' => $e->getMessage(),
+                    'params' => get_defined_vars(),
+                ]
+            );
         }
 
         return false;
     }
 
     /**
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function count(
         string $destinationName,
@@ -254,7 +300,16 @@ class MongoDb implements DbInterface
                 return $count[0]['n'];
             }
         } catch (Throwable $e) {
-            throw new DatabaseException('Error occurred while running mongoDB COUNT', 0, $e);
+            throw new CoreDatabaseException(
+                message: 'MongoDB error',
+                sourceClass: self::class,
+                previous: $e,
+                context: [
+                    'method' => __METHOD__,
+                    'error' => $e->getMessage(),
+                    'params' => get_defined_vars(),
+                ]
+            );
         }
 
         return 0;
@@ -291,7 +346,7 @@ class MongoDb implements DbInterface
      *
      * @return bool
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function update(
         string $destinationName,
@@ -318,7 +373,7 @@ class MongoDb implements DbInterface
      *
      * @return bool
      *
-     * @throws DataNotFoundException|DatabaseException
+     * @throws DataNotFoundExceptionCore|CoreDatabaseException
      */
     public function exists(
         string $destinationName,
@@ -327,32 +382,32 @@ class MongoDb implements DbInterface
     ): bool
     {
         return $this->count(
-                $destinationName,
-                $condition,
-            ) > 0;
+            $destinationName,
+            $condition,
+        ) > 0;
     }
 
     /**
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function beginTransaction(): void
     {
-        throw new DatabaseException('Transactions are not supported');
+        throw new CoreDatabaseException('Transactions are not supported');
     }
 
     /**
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function commitTransaction(): void
     {
-        throw new DatabaseException('Transactions are not supported');
+        throw new CoreDatabaseException('Transactions are not supported');
     }
 
     /**
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function rollbackTransaction(): void
     {
-        throw new DatabaseException('Transactions are not supported');
+        throw new CoreDatabaseException('Transactions are not supported');
     }
 }

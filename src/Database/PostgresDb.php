@@ -4,10 +4,9 @@ namespace Engine\Database;
 
 use Engine\Database\Contract\DbInterface;
 use Engine\Database\Exception\CoreDatabaseException;
-use Engine\Database\Exception\DatabaseException;
 use Engine\Logger\Contract\LoggerInterface;
+use Engine\Logger\Enum\LogLevelEnum;
 use Engine\Logger\Structure\LogMessage;
-use InvalidArgumentException;
 use PgSql\Connection;
 use PgSql\Result;
 
@@ -15,7 +14,6 @@ class PostgresDb implements DbInterface
 {
     private ?Connection $connection = null;
     private ?string $sqlError = null;
-    private bool $debug = true;
 
     /**
      * @param string $host
@@ -26,7 +24,7 @@ class PostgresDb implements DbInterface
      * @param string|null $password
      * @param string|null $schema
      * @param string|null $charset
-     * @param bool $isDebug
+     * @param bool $debug
      */
     public function __construct(
         private string $host,
@@ -37,14 +35,14 @@ class PostgresDb implements DbInterface
         private ?string $password = null,
         private ?string $schema = null,
         private ?string $charset = 'UTF8',
-        private bool $isDebug = false,
+        private bool $debug = true,
     ) {
     }
 
     /**
      * @return Connection
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     private function getConnection(): Connection
     {
@@ -53,12 +51,13 @@ class PostgresDb implements DbInterface
         }
 
         $connString = sprintf(
-            'host=%s port=%d dbname=%s user=%s password=%s',
+            "host=%s port=%d dbname=%s user=%s password=%s options='--client_encoding=%s'",
             $this->host,
             $this->port,
             $this->dbName,
             $this->user ?? '',
-            $this->password ?? ''
+            $this->password ?? '',
+            $this->charset,
         );
 
         $conn = pg_connect($connString);
@@ -66,18 +65,14 @@ class PostgresDb implements DbInterface
         if (!$conn) {
             $this->sqlError = 'PostgreSQL connect error';
 
-            $this->logger->log(
-                new LogMessage(
-                    message: 'PostgreSQL Connection Error',
-                    class: self::class,
-                    extraData: [
-                        'connectionError' => $this->sqlError,
-                        'connectionString' => $connString
-                    ]
-                ),
+            throw new CoreDatabaseException(
+                message: 'PostgreSQL Connection Error',
+                sourceClass: self::class,
+                context: [
+                    'connectionError' => $this->sqlError,
+                    'connectionString' => $connString
+                ]
             );
-
-            throw new DatabaseException($this->sqlError);
         }
 
         if ($this->schema) {
@@ -87,7 +82,12 @@ class PostgresDb implements DbInterface
             );
 
             if (!$res) {
-                throw new DatabaseException('Error while setting search_path for database');
+                throw new CoreDatabaseException(
+                    message: 'Error while setting search_path for database',
+                    context: [
+                        'query' => 'SET search_path TO "' . $this->escapeIdentifier($this->schema),
+                    ]
+                );
             }
         }
 
@@ -101,7 +101,7 @@ class PostgresDb implements DbInterface
      *
      * @return array|null
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function query(string $queryString): ?array
     {
@@ -135,7 +135,7 @@ class PostgresDb implements DbInterface
      *
      * @return array|null
      *
-     * @throws DatabaseException|CoreDatabaseException
+     * @throws CoreDatabaseException|CoreDatabaseException
      */
     public function select(
         string $destinationName,
@@ -191,7 +191,11 @@ class PostgresDb implements DbInterface
 
                 if ($type === null) {
                     throw new CoreDatabaseException(
-                        'Incorrect element structure passed to JOIN array'
+                        message: 'Incorrect element structure passed to JOIN array',
+                        context: [
+                            'method' => __METHOD__,
+                            'params'=> get_defined_vars()
+                        ]
                     );
                 }
 
@@ -240,7 +244,7 @@ class PostgresDb implements DbInterface
      *
      * @return int|string
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function insert(
         string $sourceName,
@@ -248,7 +252,13 @@ class PostgresDb implements DbInterface
         array|string|null $additionalParams = null,
     ): int|string {
         if (count($values) === 0) {
-            throw new DatabaseException('Empty INSERT data');
+            throw new CoreDatabaseException(
+                message: 'Empty INSERT values bag',
+                context: [
+                    'method' => __METHOD__,
+                    'params'=> get_defined_vars()
+                ]
+            );
         }
 
         $columns = array_keys($values);
@@ -282,7 +292,7 @@ class PostgresDb implements DbInterface
      *
      * @return bool|int
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function update(
         string $destinationName,
@@ -292,7 +302,13 @@ class PostgresDb implements DbInterface
         ?bool $trackChange = true,
     ): bool|int {
         if (count($values) === 0) {
-            throw new DatabaseException('Empty UPDATE data');
+            throw new CoreDatabaseException(
+                message: 'Empty UPDATE values bag',
+                context: [
+                    'method' => __METHOD__,
+                    'params'=> get_defined_vars()
+                ]
+            );
         }
 
         $setParts = [];
@@ -336,7 +352,7 @@ class PostgresDb implements DbInterface
      *
      * @return bool
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function exists(
         string $destinationName,
@@ -363,7 +379,7 @@ class PostgresDb implements DbInterface
      *
      * @return int
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function count(
         string $destinationName,
@@ -387,36 +403,36 @@ class PostgresDb implements DbInterface
     /**
      * @return void
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function beginTransaction(): void
     {
         if (!pg_query($this->getConnection(), 'BEGIN')) {
-            $this->fail('Error while BEGIN TRANSACTION', 'BEGIN');
+            $this->fail(__METHOD__, 'BEGIN');
         }
     }
 
     /**
      * @return void
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function commitTransaction(): void
     {
         if (!pg_query($this->getConnection(), 'COMMIT')) {
-            $this->fail('Error while COMMIT', 'COMMIT');
+            $this->fail(__METHOD__, 'COMMIT');
         }
     }
 
     /**
      * @return void
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     public function rollbackTransaction(): void
     {
         if (!pg_query($this->getConnection(), 'ROLLBACK')) {
-            $this->fail('Error while ROLLBACK', 'ROLLBACK');
+            $this->fail(__METHOD__, 'ROLLBACK');
         }
     }
 
@@ -424,6 +440,7 @@ class PostgresDb implements DbInterface
      * @param array|null $conditionParam
      *
      * @return array
+     * @throws CoreDatabaseException
      */
     private function buildWhere(?array $conditionParam): array
     {
@@ -457,8 +474,12 @@ class PostgresDb implements DbInterface
                         continue;
                     }
 
-                    throw new InvalidArgumentException(
-                        "Operator {$op} supports only NULL or boolean"
+                    throw new CoreDatabaseException(
+                        message: "Operator {$op} supports only NULL or boolean",
+                        context: [
+                            'method' => __METHOD__,
+                            'whereConfig' => $conditionParam
+                        ]
                     );
                 }
 
@@ -519,7 +540,7 @@ class PostgresDb implements DbInterface
      *
      * @return false|mixed|Result
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
     private function prepareAndExecute(string $sql, array $params): mixed
     {
@@ -534,7 +555,7 @@ class PostgresDb implements DbInterface
         );
 
         if ($result === false) {
-            $this->fail('Error while EXECUTE', $sql);
+            $this->fail(__METHOD__, $sql);
         }
 
         $timeMs = (microtime(true) - $start) * 1000;
@@ -573,14 +594,14 @@ class PostgresDb implements DbInterface
     }
 
     /**
-     * @param string $prefix
+     * @param string $method
      * @param string $sql
      *
      * @return void
      *
-     * @throws DatabaseException
+     * @throws CoreDatabaseException
      */
-    private function fail(string $prefix, string $sql): void
+    private function fail(string $method, string $sql): void
     {
         $this->sqlError = pg_last_error($this->getConnection());
 
@@ -589,14 +610,15 @@ class PostgresDb implements DbInterface
             echo $sql;
         }
 
-        $this->logger->log(
-            new LogMessage(
-                message: $prefix . ': ' . $sql . '; ERR: ' . $this->sqlError,
-                class: get_class($this),
-            )
+        throw new CoreDatabaseException(
+            message: 'Error occurred while executing query',
+            sourceClass: self::class,
+            context: [
+                'method' => $method,
+                'sql' => $sql,
+                'error' => $this->sqlError,
+            ]
         );
-
-        throw new DatabaseException('Error occurred while executing query');
     }
 
     /**
@@ -620,7 +642,8 @@ class PostgresDb implements DbInterface
                     $sql,
                     json_encode($params, JSON_UNESCAPED_UNICODE)
                 ),
-                class: get_class($this),
+                sourceClass: self::class,
+                level: LogLevelEnum::INFO,
             )
         );
     }
