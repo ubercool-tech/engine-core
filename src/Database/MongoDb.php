@@ -4,7 +4,7 @@ namespace Engine\Database;
 
 use Engine\Database\Contract\DbInterface;
 use Engine\Database\Exception\CoreDatabaseException;
-use Engine\Database\Exception\DataNotFoundExceptionCore;
+use Engine\Database\Exception\DataNotFoundException;
 use MongoDB\Driver\BulkWrite;
 use MongoDB\Driver\Command;
 use MongoDB\Driver\Exception\Exception;
@@ -373,7 +373,7 @@ class MongoDb implements DbInterface
      *
      * @return bool
      *
-     * @throws DataNotFoundExceptionCore|CoreDatabaseException
+     * @throws DataNotFoundException|CoreDatabaseException
      */
     public function exists(
         string $destinationName,
