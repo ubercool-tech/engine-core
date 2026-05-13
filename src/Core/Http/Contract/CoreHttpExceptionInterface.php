@@ -2,10 +2,9 @@
 
 namespace Engine\Core\Http\Contract;
 
-use Engine\Core\App\Exception\CoreException;
 use Engine\Core\Dto\NameValueDtoCollection;
 
-interface CoreHttpExceptionInterface extends CoreException
+interface CoreHttpExceptionInterface
 {
     /**
      * @return int
