@@ -208,7 +208,7 @@ class ConsoleApp extends AbstractApp
             $this->configureComponent(
                 new ComponentDefinition(
                     class: CoreConsoleOutputHandler::class,
-                    interface: ExceptionHandlerInterface::class
+                    interface: OutputHandlerInterface::class
                 )
             );
         }
