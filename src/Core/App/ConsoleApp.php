@@ -2,7 +2,6 @@
 
 namespace Engine\Core\App;
 
-use Engine\Core\App\Contract\ExceptionHandlerInterface;
 use Engine\Core\App\Contract\InputHandlerInterface;
 use Engine\Core\App\Contract\OutputHandlerInterface;
 use Engine\Core\App\Exception\ComponentResolveException;
