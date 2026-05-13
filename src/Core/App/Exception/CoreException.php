@@ -35,7 +35,7 @@ class CoreException extends Exception implements ReportableExceptionInterface
      */
     public function getContext(): ?array
     {
-       return $this->getContext();
+       return $this->context;
     }
 
     /**
