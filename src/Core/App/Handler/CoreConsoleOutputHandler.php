@@ -19,7 +19,11 @@ class CoreConsoleOutputHandler implements OutputHandlerInterface
         new SymfonyStyle(
             new ArgvInput(),
             new ConsoleOutput(),
-        )
-        ->info($response);
+        )->writeln(
+            json_encode(
+                $response,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
+            )
+        );
     }
 }
