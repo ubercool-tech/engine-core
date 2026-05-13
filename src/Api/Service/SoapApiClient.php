@@ -14,7 +14,6 @@ use Engine\Core\Dto\NameValueDto;
 use Engine\Core\Dto\NameValueDtoCollection;
 use SoapClient;
 use SoapFault;
-use Throwable;
 
 class SoapApiClient implements SoapApiClientInterface
 {
@@ -70,9 +69,9 @@ class SoapApiClient implements SoapApiClientInterface
                     ? NameValueDtoCollection::fromArray($outputHeaders)
                     : new NameValueDtoCollection(),
             );
-        } catch (Throwable $e) {
+        } catch (SoapFault $e) {
             $this->lastError = new CoreApiException(
-                message: $e->getMessage(),
+                message: 'Soap client request failed',
                 sourceClass: self::class,
                 previous: $e,
                 context: [
@@ -80,9 +79,9 @@ class SoapApiClient implements SoapApiClientInterface
                     'soapResponse' => $client?->__getLastResponse(),
                 ]
             );
-        }
 
-        throw $this->getLastError();
+            throw $this->lastError;
+        }
     }
 
     /**

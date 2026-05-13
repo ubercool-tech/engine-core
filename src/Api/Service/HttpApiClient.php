@@ -81,7 +81,7 @@ class HttpApiClient implements HttpApiClientInterface
         }
 
         $this->lastError = new CoreApiException(
-            message: 'Internal error occurred while performing a request to resource',
+            message: 'HTTP client request failed',
             sourceClass: self::class,
             context: [
                 'request' => $request,

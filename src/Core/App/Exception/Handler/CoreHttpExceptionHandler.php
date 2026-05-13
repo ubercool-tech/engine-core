@@ -4,7 +4,6 @@ namespace Engine\Core\App\Exception\Handler;
 
 use Engine\Core\App\Contract\ExceptionHandlerInterface;
 use Engine\Core\Http\Contract\CoreHttpExceptionInterface;
-use Engine\Helper\ObjectHelper;
 use Throwable;
 
 /**
@@ -13,11 +12,19 @@ use Throwable;
 final class CoreHttpExceptionHandler implements ExceptionHandlerInterface
 {
     /**
-     * @param Throwable $exception
+     * @return string
+     */
+    public function getSupportedThrowable(): string
+    {
+        return CoreHttpExceptionInterface::class;
+    }
+
+    /**
+     * @param Throwable|CoreHttpExceptionInterface $exception
      *
      * @return void
      */
-    public function handle(Throwable $exception): void
+    public function handle(Throwable|CoreHttpExceptionInterface $exception): void
     {
         assert($exception instanceof CoreHttpExceptionInterface);
 
@@ -26,13 +33,5 @@ final class CoreHttpExceptionHandler implements ExceptionHandlerInterface
         header('Content-Type: application/json');
 
         echo $exception;
-    }
-
-    /**
-     * @return string
-     */
-    public function getSupportedThrowable(): string
-    {
-        return CoreHttpExceptionInterface::class;
     }
 }
