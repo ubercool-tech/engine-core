@@ -11,8 +11,8 @@ readonly class HttpApiClientRequest implements HttpApiClientRequestInterface
 {
     public function __construct(
         public string $url,
-        public RequestMethodEnum $requestMethod,
-        public ContentTypeEnum $contentType,
+        public RequestMethodEnum $requestMethod = RequestMethodEnum::GET,
+        public ContentTypeEnum $contentType = ContentTypeEnum::undefined,
         public string|array|null $body = null,
         public ?NameValueDtoCollection $headers = null,
         public ?int $timeoutSeconds = null,

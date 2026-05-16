@@ -55,11 +55,11 @@ abstract class AbstractApp
             && is_subclass_of($moduleClass, ModuleInterface::class)
         ) {
             if (is_callable([$moduleClass, 'getDefinitions'])) {
-                $this->mergedAppConfig = new ComponentDefinitionCollection(
-                    ...$this->mergedAppConfig->getElements(),
-                    ...$moduleClass::getDefinitions()->getElements(),
-                );
+                $this->mergedAppConfig = $this
+                    ->mergedAppConfig
+                    ->mergeWith($moduleClass::getDefinitions());
             }
+
             $this->mergedAppConfig = new ComponentDefinitionCollection(
                 new ComponentDefinition(
                     class: $moduleClass,
@@ -484,5 +484,23 @@ abstract class AbstractApp
         }
 
         return $this->getComponent(ExceptionHandlerServiceInterface::class);
+    }
+
+    /**
+     * Stock Configuration
+     *
+     * @return void
+     */
+    protected function registerDefaultComponents()
+    {
+
+    }
+
+    /**
+     * @return void
+     */
+    protected function registerModules()
+    {
+
     }
 }
