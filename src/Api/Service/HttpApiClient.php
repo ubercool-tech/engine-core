@@ -80,7 +80,7 @@ class HttpApiClient implements HttpApiClientInterface
 
         try {
             $response = file_get_contents($url, false, $context);
-            $headers = http_get_last_response_headers();
+            $responseHeaders = http_get_last_response_headers();
 
             if ($this->logRequests) {
                 $this->logger->log(
@@ -92,20 +92,22 @@ class HttpApiClient implements HttpApiClientInterface
                             'timeout' => $request->timeoutSeconds ?? $this->requestTimeout,
                             'requestHeaders' => $headers,
                             'requestBody' => $content,
-                            'responseHeaders' => $headers,
-                            'responseBody' => mb_substr($response, 0, 256) . '...',
+                            'responseHeaders' => $responseHeaders,
+                            'responseBody' => mb_strlen($response) > 256
+                                ? mb_substr($response, 0, 256) . '...'
+                                : $response,
                         ]
                     )
                 );
             }
 
-            if ($this->parseResponseCode($headers) !== 200) {
+            if ($this->parseResponseCode($responseHeaders) !== 200) {
                 throw new CoreApiException();
             }
             return new HttpApiClientResponse(
-                httpCode: $this->parseResponseCode($headers),
+                httpCode: $this->parseResponseCode($responseHeaders),
                 rawResponse: $response,
-                contentType: ContentTypeEnum::tryFrom($this->parseContentType($headers)) ?? ContentTypeEnum::undefined,
+                contentType: ContentTypeEnum::tryFrom($this->parseContentType($responseHeaders)) ?? ContentTypeEnum::undefined,
                 duration: (microtime(true) - $timeStart),
                 headers: new NameValueDtoCollection(
                     ...array_map(
@@ -113,7 +115,7 @@ class HttpApiClient implements HttpApiClientInterface
                             name: explode(': ', $item)[0],
                             value: explode(': ', $item)[1] ?? ''
                         ),
-                        $headers,
+                        $responseHeaders,
                     )
                 ),
             );
