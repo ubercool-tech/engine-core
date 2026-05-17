@@ -131,7 +131,7 @@ class MongoDb implements DbInterface
         $collection,
         $data,
         array $condition = [],
-        bool $upsert = false,
+        bool $upsert = true,
         bool $multi = false,
         bool $ordered = true
     ): bool

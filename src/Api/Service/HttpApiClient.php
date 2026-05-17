@@ -10,6 +10,9 @@ use Engine\Api\Structure\HttpApiClientResponse;
 use Engine\Core\Collection\Exception\CollectionIntegrityException;
 use Engine\Core\Dto\NameValueDto;
 use Engine\Core\Dto\NameValueDtoCollection;
+use Engine\Logger\Contract\LoggerInterface;
+use Engine\Logger\Structure\LogMessage;
+use Throwable;
 
 class HttpApiClient implements HttpApiClientInterface
 {
@@ -19,7 +22,9 @@ class HttpApiClient implements HttpApiClientInterface
      * @param int|null $requestTimeout Timeout in seconts
      */
     public function __construct(
-        private ?int $requestTimeout = 20,
+        private LoggerInterface $logger,
+        private ?int $requestTimeout = 10,
+        private ?bool $logRequests = false,
     ) {}
 
     /**
@@ -31,38 +36,72 @@ class HttpApiClient implements HttpApiClientInterface
     public function sendRequest(HttpApiClientRequest $request): ?HttpApiClientResponse
     {
         $content = match($request->contentType) {
-            ContentTypeEnum::form => http_build_query($request->body),
+            ContentTypeEnum::form => !empty($request->body) ? http_build_query($request->body) : '',
             ContentTypeEnum::json => !empty($request->body) ? json_encode($request->body) : '',
             default => '',
         };
 
+        $url = $request->url;
+        $headers = [];
+
+        if ($request->contentType && $request->contentType !== ContentTypeEnum::undefined) {
+            $headers = [
+                'Content-Type: ' . $request->contentType->value . ';charset=UTF-8',
+            ];
+        } else {
+            if ($request->body) {
+                $url = $url . '?' . http_build_query($request->body);
+                $content = '';
+            }
+        }
+
+        if ($request->headers) {
+            $headers = [
+                ...$headers,
+                ...array_map(
+                    static fn (NameValueDto $item) => ucfirst($item->name) . ': ' . $item->value,
+                    $request->headers->getElements(),
+                ),
+            ];
+        }
+
         $opts = [
-            'http' =>	[
+            'http' => [
                 'ignore_errors' => true,
-                'timeout'=> $request->timeoutSeconds ?? $this->requestTimeout,
+                'timeout' => $request->timeoutSeconds ?? $this->requestTimeout,
                 'method' => $request->requestMethod->name,
-                'header' => "Content-Type: " . $request->contentType->value . ";charset=UTF-8\r\n"
-                    . "Content-Length: " . strlen($content) . "\r\n"
-                    . (
-                    $request->headers
-                        ? implode(
-                            array_map(
-                                static fn (NameValueDto $item) => ucfirst($item->name) . ': ' . $item->value . "\r\n",
-                                $request->headers->getElements()
-                            )
-                        )
-                        : ''
-                    ),
+                'header' => isset($headers) ? implode("\r\n", $headers) : null,
                 'content' => $content,
-            ]
+            ],
         ];
+
         $context = stream_context_create($opts);
         $timeStart = microtime(true);
 
-        if ($response = @file_get_contents($request->url, false, $context)) {
-
+        try {
+            $response = file_get_contents($url, false, $context);
             $headers = http_get_last_response_headers();
 
+            if ($this->logRequests) {
+                $this->logger->log(
+                    new LogMessage(
+                        message: 'Http request',
+                        dataBag: [
+                            'requestUrl' => $url,
+                            'duration' => (microtime(true) - $timeStart),
+                            'timeout' => $request->timeoutSeconds ?? $this->requestTimeout,
+                            'requestHeaders' => $headers,
+                            'requestBody' => $content,
+                            'responseHeaders' => $headers,
+                            'responseBody' => mb_substr($response, 0, 256) . '...',
+                        ]
+                    )
+                );
+            }
+
+            if ($this->parseResponseCode($headers) !== 200) {
+                throw new CoreApiException();
+            }
             return new HttpApiClientResponse(
                 httpCode: $this->parseResponseCode($headers),
                 rawResponse: $response,
@@ -70,7 +109,7 @@ class HttpApiClient implements HttpApiClientInterface
                 duration: (microtime(true) - $timeStart),
                 headers: new NameValueDtoCollection(
                     ...array_map(
-                        static fn ($item) => new NameValueDto(
+                        static fn($item) => new NameValueDto(
                             name: explode(': ', $item)[0],
                             value: explode(': ', $item)[1] ?? ''
                         ),
@@ -78,17 +117,20 @@ class HttpApiClient implements HttpApiClientInterface
                     )
                 ),
             );
+        } catch (Throwable $e) {
+            $this->lastError = new CoreApiException(
+                message: 'HTTP client request failed',
+                sourceClass: self::class,
+                previous: $e,
+                context: [
+                    'url' => $url,
+                    'requestHeaders' => $headers,
+                    'request' => $request,
+                    'duration' => round((microtime(true) - $timeStart), 2),
+                    'response' => http_get_last_response_headers(),
+                ],
+            );
         }
-
-        $this->lastError = new CoreApiException(
-            message: 'HTTP client request failed',
-            sourceClass: self::class,
-            context: [
-                'request' => $request,
-                'duration' => round((microtime(true) - $timeStart), 2),
-                'response' => http_get_last_response_headers(),
-            ],
-        );
 
         throw $this->lastError;
     }
