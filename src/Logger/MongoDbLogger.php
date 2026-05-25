@@ -2,6 +2,7 @@
 
 namespace Engine\Logger;
 
+use DateMalformedStringException;
 use Engine\Database\Exception\CoreDatabaseException;
 use Engine\Database\MongoDb as MongoDbInstance;
 use Engine\Helper\ObjectHelper;
@@ -10,6 +11,8 @@ use Engine\Logger\Contract\LogMessageInterface;
 use Engine\Logger\Contract\LogMessageLevelInterface;
 use Engine\Logger\Structure\LogMessage;
 use Engine\Logger\Enum\LogLevelEnum;
+use DateTimeImmutable;
+use MongoDB\BSON\UTCDateTime as MongoDate;
 
 class MongoDbLogger implements LoggerInterface
 {
@@ -24,6 +27,7 @@ class MongoDbLogger implements LoggerInterface
      *
      * @return void
      * @throws CoreDatabaseException
+     * @throws DateMalformedStringException
      */
     public function log(LogMessageInterface $message): void
     {
@@ -31,11 +35,15 @@ class MongoDbLogger implements LoggerInterface
             return;
         }
 
+        $data = ObjectHelper::getAsArray($message);
+        $data['date'] = new MongoDate(
+            new DateTimeImmutable($data['date'])->getTimestamp() * 1000
+        );
         $this
             ->mongoDb
             ->insert(
                 sourceName: $this->collectionName,
-                values: ObjectHelper::getAsArray($message)
+                values: $data,
             );
     }
 }
