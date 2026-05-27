@@ -19,7 +19,12 @@ use Engine\Core\Component\ComponentDefinitionParam;
 use Engine\Core\Component\ComponentDefinitionParamCollection;
 use Engine\Core\Module\Contract\ModuleInterface;
 use Engine\Core\Route\AppRoute;
-use InvalidArgumentException;
+use Engine\FileProcessor\Contract\Processor\FileProcessorInterface;
+use Engine\FileProcessor\Service\FileProcessorService;
+use Engine\FileProcessor\Service\Processor\CommonFileProcessor;
+use Engine\Logger\Contract\LoggerInterface;
+use Engine\Logger\Enum\LogLevelEnum;
+use Engine\Logger\FileLogger;
 use ReflectionClass;
 use ReflectionException;
 use Throwable;
@@ -30,7 +35,8 @@ abstract class AbstractApp
     private array $container = [];
 
     /**
-     * @throws CollectionIntegrityException
+     * @throws CollectionIntegrityException|CollectionTypeException
+     * @throws CoreException
      */
     public function __construct(
         protected AbstractDefinition $config,
@@ -41,10 +47,7 @@ abstract class AbstractApp
     )
     {
         $this->mergedAppConfig = $config::getDefinitions() ?? new ComponentDefinitionCollection();
-
-        if ($this->mergedAppConfig->isEmpty()) {
-            throw new InvalidArgumentException('Please provide non-empty application configuration');
-        }
+        $this->registerDefaultComponents();
 
         /**
          * Particular module configuration
@@ -446,14 +449,63 @@ abstract class AbstractApp
      */
     protected function handleException(Throwable $exception): void
     {
-        $this->getExceptionHandler()->handle($exception);
+        $this->getComponent(ExceptionHandlerServiceInterface::class)->handle($exception);
     }
 
     /**
+     * @throws CollectionIntegrityException
      * @throws CoreException
      */
-    protected function getExceptionHandler(): ExceptionHandlerServiceInterface
+    protected function registerDefaultComponents(): void
     {
+        /**
+         * File Processor
+         */
+        if (!$this->isComponentConfigured(FileProcessorInterface::class)) {
+            $this->configureComponent(
+                new ComponentDefinition(
+                    class: FileProcessorService::class,
+                    interface: FileProcessorInterface::class,
+                    config: new ComponentDefinitionParamCollection(
+                        new ComponentDefinitionParam(
+                            name: 'fileProcessor',
+                            value: new ComponentDefinitionCollection(
+                                new ComponentDefinition(
+                                    class: CommonFileProcessor::class
+                                ),
+                            )
+                        )
+                    )
+                )
+            );
+        }
+
+        /**
+         * File Logger
+         */
+        if (!$this->isComponentConfigured(LoggerInterface::class)) {
+            $this->configureComponent(
+                new ComponentDefinition(
+                    class: FileLogger::class,
+                    interface: LoggerInterface::class,
+                    alias: 'logger',
+                    config:  new ComponentDefinitionParamCollection(
+                        new ComponentDefinitionParam(
+                            name: 'logLevel',
+                            value: $this->debugMode ? LogLevelEnum::INFO : LogLevelEnum::ERROR,
+                        ),
+                        new ComponentDefinitionParam(
+                            name: 'logPath',
+                            value: $this->appRootPath . '/app'
+                        )
+                    ),
+                )
+            );
+        }
+
+        /**
+         * Exception Handler
+         */
         if (!$this->isComponentConfigured(ExceptionHandlerServiceInterface::class)) {
 
             $this->configureComponent(
@@ -482,25 +534,5 @@ abstract class AbstractApp
                 )
             );
         }
-
-        return $this->getComponent(ExceptionHandlerServiceInterface::class);
-    }
-
-    /**
-     * Stock Configuration
-     *
-     * @return void
-     */
-    protected function registerDefaultComponents()
-    {
-
-    }
-
-    /**
-     * @return void
-     */
-    protected function registerModules()
-    {
-
     }
 }

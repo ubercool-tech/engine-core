@@ -1,6 +1,7 @@
 <?php
 
 namespace Engine\Core\Auth\Contract;
+
 use Engine\Core\Route\AppRoute;
 
 interface CoreAuthenticationServiceInterface

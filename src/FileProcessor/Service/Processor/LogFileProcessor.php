@@ -6,13 +6,14 @@ use Engine\Core\App\Exception\CoreException;
 use Engine\Core\Collection\StringCollection;
 use Engine\FileProcessor\Contract\File\ReadableFileInterface;
 use Engine\FileProcessor\Contract\File\WritableFileInterface;
+use Engine\FileProcessor\Contract\Processor\FileProcessorInterface;
 use Engine\FileProcessor\Contract\Processor\FileReadProcessorInterface;
 use Engine\FileProcessor\Contract\Processor\FileWriteProcessorInterface;
 use Engine\FileProcessor\Exception\CoreFileProcessorException;
 use Engine\FileProcessor\Struct\AbstractFile;
 use Engine\FileProcessor\Struct\LogFile;
 
-class LogFileProcessor implements FileWriteProcessorInterface, FileReadProcessorInterface
+class LogFileProcessor implements FileWriteProcessorInterface, FileReadProcessorInterface, FileProcessorInterface
 {
     /**
      * @return StringCollection
