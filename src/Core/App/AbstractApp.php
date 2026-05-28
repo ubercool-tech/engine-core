@@ -449,6 +449,7 @@ abstract class AbstractApp
      */
     protected function handleException(Throwable $exception): void
     {
+        $this->registerDefaultComponents();
         $this->getComponent(ExceptionHandlerServiceInterface::class)->handle($exception);
     }
 
@@ -535,4 +536,5 @@ abstract class AbstractApp
             );
         }
     }
+
 }
