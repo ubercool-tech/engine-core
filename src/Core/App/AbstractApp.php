@@ -198,7 +198,7 @@ abstract class AbstractApp
             $this->loadModuleConfigByClass($component);
 
             /**
-             * Прямой переданный конфиг
+             * Apply the configuration passed directly to this component.
              */
             if ($config?->config) {
                 /**

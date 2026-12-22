@@ -265,7 +265,7 @@ abstract class AbstractCollection implements ArrayAccess, IteratorAggregate, Cou
 
         if (!in_array(gettype($firstElement->{$key}), ['integer', 'string', 'NULL'])) {
             throw new CollectionTypeException(
-                'Поддерживаются только (int), (string) и (null) ключи'
+                'Keys must be integers, strings, or null.'
             );
         }
 
@@ -298,7 +298,7 @@ abstract class AbstractCollection implements ArrayAccess, IteratorAggregate, Cou
         foreach ($collections as $collection) {
             if (get_class($this) !== get_class($collection)) {
                 throw new CollectionTypeException(
-                    'Объединяемые коллекции должны иметь одинаковый тип: ' . get_class($this)
+                    'All collections being merged must be of type ' . get_class($this)
                 );
             }
             $newElements = array_merge($newElements, $collection->getElements());

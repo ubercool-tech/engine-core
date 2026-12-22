@@ -5,8 +5,7 @@ namespace Engine\Helper;
 class StringHelper
 {
     /**
-     * Форматирование предложения - все первые буквы слов заглавные, остальные строчные
-     * Разбивка по пробелам в предложении
+     * Capitalize the first letter of each whitespace-separated word and lowercase the remaining letters.
      *
      * @param string $sentence
      *
