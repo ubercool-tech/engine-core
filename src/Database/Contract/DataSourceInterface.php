@@ -46,6 +46,7 @@ interface DataSourceInterface
         ?array $sort = null,
         ?int $limit = null,
         array|string|null $additionalParams = null,
+        ?int $offset = null,
     ): ?array;
 
     /**
